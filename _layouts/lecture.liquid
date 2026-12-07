@@ -1,0 +1,54 @@
+---
+layout: page
+---
+{% comment %}
+  Lecture layout for _notes/. Front matter:
+    series, order, spine (list of spoken-spine items), demo (live demo), reading (list).
+  Prev/next are derived from other notes with the same `series` and a numeric `order`.
+{% endcomment %}
+<style>
+  .lecture .spine { border-left: 4px solid var(--global-theme-color); background: var(--global-card-bg-color); padding: 0.9rem 1.2rem; margin: 0 0 2rem; border-radius: 0 4px 4px 0; }
+  .lecture .spine h4 { font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; margin: 0 0 0.5rem; color: var(--global-text-color-light); }
+  .lecture .spine ul { margin: 0 0 0.5rem; padding-left: 1.2rem; }
+  .lecture .spine p { margin: 0; }
+  .lecture .lecture-nav { display: flex; justify-content: space-between; gap: 1rem; margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--global-divider-color); }
+  .lecture details { border: 1px solid var(--global-divider-color); border-radius: 4px; padding: 0.5rem 1rem; margin: 1rem 0; }
+  .lecture details > summary { cursor: pointer; font-weight: 500; }
+  .lecture figure { margin: 1.5rem 0; }
+  .lecture figcaption { font-size: 0.9rem; color: var(--global-text-color-light); }
+  .lecture .app-frame { width: 100%; height: 34rem; border: 1px solid var(--global-divider-color); border-radius: 4px; background: var(--global-bg-color); }
+</style>
+
+<div class="lecture">
+  {% if page.spine %}
+  <aside class="spine">
+    <h4>Spoken spine</h4>
+    <ul>
+      {% for item in page.spine %}<li>{{ item | markdownify | remove: '<p>' | remove: '</p>' }}</li>{% endfor %}
+    </ul>
+    {% if page.demo %}<p><strong>Live demo:</strong> {{ page.demo | markdownify | remove: '<p>' | remove: '</p>' }}</p>{% endif %}
+  </aside>
+  {% endif %}
+
+  {{ content }}
+
+  {% if page.reading %}
+  <h2>Reading list</h2>
+  <ul>
+    {% for r in page.reading %}<li>{{ r | markdownify | remove: '<p>' | remove: '</p>' }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if page.series and page.order %}
+    {% assign siblings = site.notes | where: "series", page.series | where_exp: "n", "n.order" | sort: "order" %}
+    {% assign prev_n = nil %}{% assign next_n = nil %}
+    {% for n in siblings %}
+      {% if n.order < page.order %}{% assign prev_n = n %}{% endif %}
+      {% if n.order > page.order and next_n == nil %}{% assign next_n = n %}{% endif %}
+    {% endfor %}
+    <nav class="lecture-nav">
+      <span>{% if prev_n %}<a href="{{ prev_n.url | relative_url }}">&larr; {{ prev_n.title }}</a>{% endif %}</span>
+      <span>{% if next_n %}<a href="{{ next_n.url | relative_url }}">{{ next_n.title }} &rarr;</a>{% endif %}</span>
+    </nav>
+  {% endif %}
+</div>

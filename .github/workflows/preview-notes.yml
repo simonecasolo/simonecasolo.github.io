@@ -1,0 +1,43 @@
+name: Preview notes (drafts, no deploy)
+
+# Builds the site INCLUDING unpublished drafts, checks anonymity, and uploads
+# the result as a downloadable artifact. It never deploys.
+on:
+  push:
+    branches:
+      - "notes-*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout 🛎️
+        uses: actions/checkout@v4
+      - name: Setup Ruby 💎
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+      - name: Setup Python 🐍
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: "pip"
+      - name: Build (with drafts) 🔧
+        run: |
+          sudo apt-get update && sudo apt-get install -y imagemagick
+          pip3 install --upgrade nbconvert
+          export JEKYLL_ENV=production
+          bundle exec jekyll build --unpublished
+      - name: Anonymity check 🕵️
+        run: bin/check_anonymity.sh
+      - name: Upload preview 📦
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-preview
+          path: _site
+          retention-days: 7
