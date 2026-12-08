@@ -387,7 +387,17 @@ ninja.data = [{
             },},{id: "news-a-simple-inline-announcement-with-markdown-emoji-sparkles-smile",
           title: 'A simple inline announcement with Markdown emoji! :sparkles: :smile:',
           description: "",
-          section: "News",},{id: "projects-heat-exchangers-fouling-theory",
+          section: "News",},{id: "notes-heat-exchanger-fouling",
+          title: 'Heat Exchanger Fouling',
+          description: "A five-session graduate series, from the fouling resistance to stochastic fouling models.",
+          section: "Notes",handler: () => {
+              window.location.href = "/notes/fouling/";
+            },},{id: "notes-l1-the-fouling-resistance-what-it-is-and-what-it-is-not",
+          title: 'L1. The Fouling Resistance: what it is, and what it is not',
+          description: "Biot–NTU regimes, TEMA factors as design Biot numbers, and the reconstruction of R_f.",
+          section: "Notes",handler: () => {
+              window.location.href = "/notes/fouling/l1/";
+            },},{id: "projects-heat-exchangers-fouling-theory",
           title: 'Heat Exchangers Fouling Theory',
           description: "A stochastic fouling theory for heat exchangers - why one asymptotic fouling curve can hide different removal mechanisms.",
           section: "Projects",handler: () => {
