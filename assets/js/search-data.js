@@ -23,6 +23,13 @@ ninja.data = [{
           handler: () => {
             window.location.href = "/projects/";
           },
+        },{id: "nav-notes",
+          title: "notes",
+          description: "Lecture notes and interactive companions.",
+          section: "Navigation",
+          handler: () => {
+            window.location.href = "/notes/";
+          },
         },{id: "nav-repositories",
           title: "repositories",
           description: "Edit the `_data/repositories.yml` and change the `github_users` and `github_repos` lists to include your own GitHub profile and repositories.",
@@ -389,7 +396,7 @@ ninja.data = [{
           description: "",
           section: "News",},{id: "notes-heat-exchanger-fouling",
           title: 'Heat Exchanger Fouling',
-          description: "A five-session graduate series, from the fouling resistance to stochastic fouling models.",
+          description: "A six-session graduate series, from the fouling resistance to stochastic fouling models.",
           section: "Notes",handler: () => {
               window.location.href = "/notes/fouling/";
             },},{id: "notes-l1-the-fouling-resistance-what-it-is-and-what-it-is-not",
