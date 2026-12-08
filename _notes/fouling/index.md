@@ -1,7 +1,7 @@
 ---
 layout: lecture
 title: Heat Exchanger Fouling
-description: A five-session graduate series, from the fouling resistance to stochastic fouling models.
+description: A six-session graduate series, from the fouling resistance to stochastic fouling models.
 permalink: /notes/fouling/
 series_index: true
 order: 0
@@ -15,7 +15,7 @@ deposit, the cost to industrialised economies is routinely put at a fraction of
 a percent of GDP, and the design allowances in common use date in substance
 from the 1940s.
 
-These notes are a five-session graduate course on the subject. They take one
+These notes are a six-session graduate course on the subject. They take one
 thread from beginning to end — what the fouling resistance $R_f$ actually is,
 what can and cannot be inferred from it, and what replaces it once the
 randomness of deposition is taken seriously.
@@ -26,9 +26,10 @@ randomness of deposition is taken seriously.
 |---|---|---|
 | 1 | [The Fouling Resistance: what it is, and what it is not]({{ '/notes/fouling/l1/' | relative_url }}) | available |
 | 2 | Mechanisms and Stages | in preparation |
-| 3 | Models and Their Fitting | in preparation |
-| 4 | Probabilistic Preliminaries and the Lévy Formalism | in preparation |
-| 5 | Stochastic Fouling, and What to Do About It | in preparation |
+| 3 | Deposition–Removal Models: Kern–Seaton and Ebert–Panchal | in preparation |
+| 4 | Fitting, and Why It Is Hard | in preparation |
+| 5 | Probabilistic Preliminaries and the Lévy Formalism | in preparation |
+| 6 | Stochastic Fouling, and What to Do About It | in preparation |
 
 Session 1 defines $R_f$ and shows that it enters exchanger performance only
 through the dimensionless group $\mathrm{Bi}_f = U_{\rm clean}R_f$. The same
@@ -37,8 +38,12 @@ fouling is least visible precisely where the surface margin is most generous.
 A TEMA fouling factor turns out to be a design-stage fouling Biot number, from
 which a familiar industry rule about plate exchangers follows in a single line.
 
-Sessions 2 and 3 take up the mechanisms behind the number and the models fitted
-to it, including why those fits are so badly determined. Sessions 4 and 5 build
+Session 2 takes up the mechanisms that put material on the surface. Session 3
+derives the two model families that have dominated the subject — Kern and
+Seaton, whose removal term is proportional to the deposit and therefore
+produces an asymptote, and Ebert and Panchal, whose removal term depends on the
+flow alone and therefore produces a threshold. Session 4 then shows how badly
+determined those models are when fitted to real records. Sessions 5 and 6 build
 the stochastic description — fouling as an additive jump process — and recover
 the classical deposition laws as first-moment identities of it.
 

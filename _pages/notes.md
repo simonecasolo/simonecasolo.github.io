@@ -3,7 +3,7 @@ layout: page
 title: notes
 permalink: /notes/
 description: Lecture notes and interactive companions.
-nav: false # switch to true when the first series is ready to be public
+nav: true
 nav_order: 4
 ---
 
