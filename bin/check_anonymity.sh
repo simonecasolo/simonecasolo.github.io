@@ -25,7 +25,8 @@ existing=(); for t in "${targets[@]}"; do [ -e "$t" ] && existing+=("$t"); done
 
 fail=0
 for p in "${patterns[@]}"; do
-  if grep -rIniE -e "$p" "${existing[@]}" ; then fail=1; fi
+  # ignore the theme's ?v=<md5> asset cache-busting hashes, which can match tag shapes by chance
+  if grep -rIniE -e "$p" "${existing[@]}" | grep -vE '\?v=[0-9a-f]{32}' ; then fail=1; fi
 done
 # binary/metadata: strings inside images and pdfs
 for p in "${patterns[@]}"; do
