@@ -404,6 +404,16 @@ ninja.data = [{
           description: "Biot–NTU regimes, TEMA factors as design Biot numbers, and the reconstruction of R_f.",
           section: "Notes",handler: () => {
               window.location.href = "/notes/fouling/l1/";
+            },},{id: "notes-l2-mechanisms-and-stages",
+          title: 'L2. Mechanisms and Stages',
+          description: "Epstein&#39;s 5×5 matrix, the five mechanisms, induction as a random variable, transport against attachment control, removal, and why ageing decouples the fouling resistance from deposit thickness.",
+          section: "Notes",handler: () => {
+              window.location.href = "/notes/fouling/l2/";
+            },},{id: "notes-l3-deposition-removal-models-kern-seaton-and-ebert-panchal",
+          title: 'L3. Deposition–Removal Models: Kern–Seaton and Ebert–Panchal',
+          description: "The deposition–removal template, the asymptote it produces when removal is proportional to the deposit, the threshold it produces when removal is not, and what a fouling record is reconstructed from.",
+          section: "Notes",handler: () => {
+              window.location.href = "/notes/fouling/l3/";
             },},{id: "projects-heat-exchangers-fouling-theory",
           title: 'Heat Exchangers Fouling Theory',
           description: "A stochastic fouling theory for heat exchangers - why one asymptotic fouling curve can hide different removal mechanisms.",
