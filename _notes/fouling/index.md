@@ -22,7 +22,7 @@ randomness of deposition is taken seriously.
 
 ## The sessions
 
-| # | Session | |
+| # | Session | Status |
 |---|---|---|
 | 1 | [The Fouling Resistance: what it is, and what it is not]({{ '/notes/fouling/l1/' | relative_url }}) | available |
 | 2 | [Mechanisms and Stages]({{ '/notes/fouling/l2/' | relative_url }}) | available |
@@ -47,17 +47,3 @@ flow alone and therefore produces a threshold. Session 4 then shows how badly
 determined those models are when fitted to real records. Sessions 5 and 6 build
 the stochastic description — fouling as an additive jump process — and recover
 the classical deposition laws as first-moment identities of it.
-
-## A note on the worked example
-
-A single industrial record runs through the series, called **Unit A**: a
-liquid-liquid process heater, de-identified. Only dimensionless quantities of
-Unit A appear in these notes — no duties, no coefficients, no areas, no dates
-and no absolute temperatures. Where a result depends on a quantity the record
-cannot supply, it is bracketed and the bracket reported rather than filled in.
-
-Unit A is also an honest example rather than a flattering one. Its fouling
-resistance is referenced to a design service value and not to measured clean
-metal, almost half of what the record shows was already present at the first
-sample, and its capacity ratio is inferred under an assumption the instruments
-cannot check. Session 1 §3 works through what each of those costs.
