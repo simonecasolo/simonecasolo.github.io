@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Same mean, different mechanism</title>
+<style>
+  :root { --blue:#0072B2; --orange:#D55E00; --green:#009E73; --pink:#CC79A7; --grey:#777; --line:#d9d9d9; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:10px 12px 14px; font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; font-size:13px; color:#222; background:#fff; line-height:1.35; }
+  h1 { font-size:15px; margin:0 0 2px; } .sub { color:var(--grey); margin:0 0 8px; }
+  .controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:6px 18px; margin-bottom:8px; }
+  .ctl label { display:flex; justify-content:space-between; font-weight:600; gap:6px; } .ctl label span { flex:1; }
+  .ctl output { font-weight:400; color:var(--blue); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  input[type=range], select { width:100%; margin:2px 0 0; } select { font:inherit; padding:2px; }
+  .btns { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:4px 0 8px; }
+  button { font:inherit; padding:3px 9px; border:1px solid #bbb; background:#f6f6f6; border-radius:4px; cursor:pointer; } button:hover { background:#ececec; }
+  .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; } @media (max-width:860px){ .grid{grid-template-columns:1fr;} }
+  .panel { border:1px solid var(--line); border-radius:4px; padding:4px 4px 2px; } .panel h2 { font-size:12px; margin:2px 4px 0; color:#333; }
+  canvas { width:100%; height:230px; display:block; }
+  .read { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:4px 18px; margin-top:8px; padding:6px 8px; background:#f7f9fb; border:1px solid var(--line); border-radius:4px; }
+  .read div span { font-weight:600; font-variant-numeric:tabular-nums; } .verdict { grid-column:1/-1; font-weight:600; } .ok{color:var(--green);} .bad{color:var(--orange);}
+  .note { color:var(--grey); margin:6px 0 0; font-size:12px; } label.chk { font-weight:400; display:inline-flex; gap:4px; align-items:center; }
+</style>
+</head>
+<body>
+<h1>One mean curve, many mechanisms</h1>
+<p class="sub">Deposition is smooth and removal is entirely by sloughing a fraction b of the layer. Change b: the mean curve does not move, the variance and the life distribution do.</p>
+<div class="controls">
+  <div class="ctl"><label for="b"><span>Sloughing fraction b</span> <output id="bO"></output></label><input id="b" type="range" min="0.02" max="1" step="0.01" value="0.25"></div>
+  <div class="ctl"><label for="se"><span>Instrument noise σ<sub>ε</sub></span> <output id="seO"></output></label><input id="se" type="range" min="0" max="10" step="0.5" value="0"></div>
+</div>
+<div class="btns"><button id="pc">b = 0.02 (nibbled)</button><button id="pm">b = 0.25</button><button id="pw">b = 0.6 (falls off whole)</button><button id="redraw">New random paths</button></div>
+<div class="grid">
+  <div class="panel"><h2>(a) The mean refuses to move</h2><canvas id="cA"></canvas></div>
+  <div class="panel"><h2>(b) First passage to a cleaning threshold</h2><canvas id="cB"></canvas></div>
+  <div class="panel"><h2>(c) Plateau CV and skewness</h2><canvas id="cC"></canvas></div>
+</div>
+<div class="read" id="read"></div>
+<p class="note">Hypothetical plant of L6.1 (R<sub>f</sub>* = 100×10⁻⁴ m²K/W, τ = 5.35 yr, ψ<sub>eff</sub> = 0.187 per year). 700 simulated paths, weekly steps. Not a fit to Unit A.</p>
+<script>
+
+function $(id){ return document.getElementById(id); }
+function fmt(v,d){ return v.toFixed(d); }
+function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; var t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function randn(rng){ var u=0,v; while(u===0)u=rng(); v=rng(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+function setup(cv){ var dpr=window.devicePixelRatio||1, w=cv.clientWidth, h=cv.clientHeight; cv.width=w*dpr; cv.height=h*dpr;
+  var g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h); return {g:g,w:w,h:h}; }
+function ticks(lo,hi,n,f){ var st=(hi-lo)/n, o=[]; for(var i=0;i<=n;i++){ var v=lo+st*i; o.push({v:v,label:f(v)}); } return o; }
+function axes(c,m,xr,yr,xl,yl,xt,yt){
+  var g=c.g; g.strokeStyle='#999'; g.fillStyle='#444'; g.lineWidth=1; g.font='10px sans-serif';
+  g.beginPath(); g.moveTo(m.l,m.t); g.lineTo(m.l,c.h-m.b); g.lineTo(c.w-m.r,c.h-m.b); g.stroke();
+  var X=function(v){return m.l+(v-xr[0])/(xr[1]-xr[0])*(c.w-m.l-m.r);}, Y=function(v){return c.h-m.b-(v-yr[0])/(yr[1]-yr[0])*(c.h-m.t-m.b);};
+  g.textAlign='center'; xt.forEach(function(t){ g.fillText(t.label,X(t.v),c.h-m.b+12); g.beginPath(); g.moveTo(X(t.v),c.h-m.b); g.lineTo(X(t.v),c.h-m.b+3); g.stroke(); });
+  g.textAlign='right'; yt.forEach(function(t){ g.fillText(t.label,m.l-4,Y(t.v)+3); g.beginPath(); g.moveTo(m.l-3,Y(t.v)); g.lineTo(m.l,Y(t.v)); g.stroke(); });
+  g.textAlign='center'; g.fillText(xl,(m.l+c.w-m.r)/2,c.h-2);
+  g.save(); g.translate(10,(m.t+c.h-m.b)/2); g.rotate(-Math.PI/2); g.fillText(yl,0,0); g.restore();
+  return {X:X,Y:Y};
+}
+function curve(g,pts,color,w,dash){ g.strokeStyle=color; g.lineWidth=w; g.setLineDash(dash||[]); g.beginPath(); pts.forEach(function(p,i){ if(i===0)g.moveTo(p[0],p[1]); else g.lineTo(p[0],p[1]); }); g.stroke(); g.setLineDash([]); }
+function dot(g,x,y,r,color){ g.fillStyle=color; g.beginPath(); g.arc(x,y,r,0,6.2832); g.fill(); }
+function applyQuery(map){ try{ var q=new URLSearchParams(window.location.search); Object.keys(map).forEach(function(k){ if(q.has(k)) $(map[k]).value=q.get(k); }); }catch(e){} }
+
+/* ---------- maths (no DOM) ---------- */
+
+var PSI=0.187, RINF=100, PHI=18.7;               // per year; 1e-4 m2K/W (L6.1 hypothetical plant)
+function meanAt(t){ return RINF*(1-Math.exp(-PSI*t)); }
+function varianceCurve(b, tmax, n){ // deterministic loss fraction b, smooth deposition; lam = PSI/b
+  var lam=PSI/b, b2=b*b, V=[0], t=[0], i, h=tmax/n; for(i=1;i<=n;i++){ var m=meanAt((i-1)*h); V.push(V[i-1]+h*(lam*b2*m*m-lam*(2*b-b2)*V[i-1])); t.push(i*h); } return {t:t,V:V}; }
+function stationary(b){ var m2=2/(2-b), m3=6/((2-b)*(3-3*b+b*b)), V=m2-1; return {cv:Math.sqrt(V), g1:(m3-3*m2+2)/Math.pow(V,1.5)}; }
+function simulate(b, N, T, dtw, rng){ // paths sampled at dtw (years); returns crossing times to 0.672*RINF and sample paths
+  var lam=PSI/b, n=Math.round(T/dtw), X=new Array(N).fill(0), tc=new Array(N).fill(NaN), paths=[], thr=0.672*RINF, k, i;
+  for(k=0;k<6;k++) paths.push([0]);
+  for(i=1;i<=n;i++){ for(k=0;k<N;k++){ var x=X[k]+PHI*dtw; if(rng()<lam*dtw) x*=1-b; X[k]=x; if(isNaN(tc[k])&&x>=thr) tc[k]=i*dtw; if(k<6) paths[k].push(x); } }
+  return {tc:tc,paths:paths,dt:dtw};
+}
+if (typeof module!=='undefined') module.exports={varianceCurve:varianceCurve,stationary:stationary,simulate:simulate,meanAt:meanAt};
+
+/* ---------- drawing ---------- */
+
+var seedS=3, simCache=null, simKey='';
+function render(){
+  var b=parseFloat($('b').value), se=parseFloat($('se').value); $('bO').textContent=fmt(b,2); $('seO').textContent=fmt(se,1)+' ×10⁻⁴';
+  var lam=PSI/b, tmax=16, vc=varianceCurve(b,tmax,800), i;
+  var key=b+'|'+seedS; if(simKey!==key){ simCache=simulate(b,700,25,1/52,mulberry32(seedS)); simKey=key; }
+  // (a) mean and envelope
+  var c=setup($('cA')), m={l:42,r:10,t:8,b:30};
+  var ax=axes(c,m,[0,tmax],[0,175],'time (years)','R_f (10⁻⁴ m²K/W)',ticks(0,tmax,4,function(v){return fmt(v,0);}),ticks(0,175,5,function(v){return fmt(v,0);}));
+  var hi=vc.t.map(function(t,k){return [ax.X(t),ax.Y(meanAt(t)+2*Math.sqrt(vc.V[k]))];}), lo=vc.t.map(function(t,k){return [ax.X(t),ax.Y(Math.max(0,meanAt(t)-2*Math.sqrt(vc.V[k])))];});
+  c.g.fillStyle='rgba(204,121,167,0.22)'; c.g.beginPath(); hi.forEach(function(p,k){ if(k===0)c.g.moveTo(p[0],p[1]); else c.g.lineTo(p[0],p[1]); }); lo.slice().reverse().forEach(function(p){ c.g.lineTo(p[0],p[1]); }); c.g.closePath(); c.g.fill();
+  simCache.paths.slice(0,4).forEach(function(p){ curve(c.g,p.map(function(v,k){ var t=k*simCache.dt; return t<=tmax?[ax.X(t),ax.Y(v+se*randnFix(k,t))]:null; }).filter(Boolean),'rgba(204,121,167,0.9)',0.9); });
+  curve(c.g,vc.t.map(function(t){return [ax.X(t),ax.Y(meanAt(t))];}),'#000',2.4);
+  c.g.fillStyle='#444'; c.g.font='10px sans-serif'; c.g.textAlign='left'; c.g.fillText('black: the mean, identical for every b; shaded: ±2 s.d.',m.l+6,m.t+11);
+  // (b) first-passage histogram
+  c=setup($('cB')); m={l:42,r:10,t:8,b:30};
+  var tcs=simCache.tc.filter(function(v){return !isNaN(v);}), nb=40, hmax=12, bins=new Array(nb).fill(0); tcs.forEach(function(v){ var k=Math.floor(v/hmax*nb); if(k>=0&&k<nb)bins[k]++; });
+  var dens=bins.map(function(v){return v/simCache.tc.length/(hmax/nb);}), dm=Math.max(0.5,Math.max.apply(null,dens)*1.1);
+  ax=axes(c,m,[0,hmax],[0,dm],'first passage to 0.672 R_f^∞ (years)','density',ticks(0,hmax,4,function(v){return fmt(v,0);}),ticks(0,dm,4,function(v){return fmt(v,2);}));
+  c.g.fillStyle='rgba(204,121,167,0.5)'; dens.forEach(function(d,k){ var x0=ax.X(k*hmax/nb), x1=ax.X((k+1)*hmax/nb); c.g.fillRect(x0,ax.Y(d),x1-x0,ax.Y(0)-ax.Y(d)); });
+  var tdet=-Math.log(1-0.672)/PSI; curve(c.g,[[ax.X(tdet),ax.Y(0)],[ax.X(tdet),ax.Y(dm)]],'#000',1.6,[5,3]); c.g.fillStyle='#000'; c.g.fillText('deterministic '+fmt(tdet,2)+' yr',ax.X(tdet)+4,m.t+12);
+  // (c) CV-skewness locus
+  c=setup($('cC')); m={l:42,r:10,t:8,b:30};
+  ax=axes(c,m,[0,1.05],[0,2.1],'coefficient of variation','skewness',ticks(0,1,5,function(v){return fmt(v,1);}),ticks(0,2,4,function(v){return fmt(v,1);}));
+  var pts=[]; for(i=1;i<=200;i++){ var bb=i/200, s=stationary(bb); pts.push([ax.X(s.cv),ax.Y(s.g1)]); } curve(c.g,pts,'#000',2.4);
+  var st=stationary(b), Vinf=st.cv*st.cv*RINF*RINF, rho=se*se/Vinf, cvo=st.cv*Math.sqrt(1+rho), g1o=st.g1/Math.pow(1+rho,1.5);
+  dot(c.g,ax.X(st.cv),ax.Y(st.g1),5,'#CC79A7'); dot(c.g,ax.X(cvo),ax.Y(g1o),5,'#D55E00'); curve(c.g,[[ax.X(st.cv),ax.Y(st.g1)],[ax.X(cvo),ax.Y(g1o)]],'#D55E00',1.2,[3,3]);
+  c.g.fillStyle='#444'; c.g.textAlign='left'; c.g.fillText('pink: plateau of this b; orange: as the instrument sees it',m.l+6,m.t+11);
+  var q=tcs.slice().sort(function(a,b2){return a-b2;});
+  function pct(p){ return q.length?q[Math.min(q.length-1,Math.floor(p*q.length))]:NaN; }
+  var html='<div>Sloughing: <span>'+fmt(lam,2)+'</span> events per year, each removing about <span>'+fmt(100*b,0)+' %</span> of the layer (mean size <span>'+fmt(b*RINF,1)+'</span> at the plateau)</div>';
+  html+='<div>Mean curve: R<sub>f</sub>* = <span>100</span>, τ = <span>5.35</span> yr for every b (the first-moment identity)</div>';
+  html+='<div>Variance at 3τ: s.d. = <span>'+fmt(Math.sqrt(vc.V[vc.V.length-1]),1)+'</span>; plateau CV = <span>'+fmt(st.cv,3)+'</span> (= √(b/(2−b))), skewness <span>'+fmt(st.g1,2)+'</span></div>';
+  html+='<div>First passage to 0.672 R<sub>f</sub>*: median <span>'+fmt(pct(0.5),2)+'</span> yr, 5th–95th percentile <span>'+fmt(pct(0.05),2)+'–'+fmt(pct(0.95),2)+'</span> yr; deterministic date <span>'+fmt(tdet,2)+'</span> yr</div>';
+  html+='<div>With instrument noise σ<sub>ε</sub> = '+fmt(se,1)+': ρ = <span>'+fmt(rho,3)+'</span>, observed CV <span>'+fmt(cvo,3)+'</span>, observed skewness <span>'+fmt(g1o,2)+'</span></div>';
+  html+='<div class="verdict '+(rho>0.3?'bad':'ok')+'">'+(rho>0.3?'The noise has displaced the plateau point right and down: the skewness is badly attenuated.':'The instrument is small against the process: the plateau point is almost unmoved.')+'</div>';
+  $('read').innerHTML=html;
+}
+var noiseTab=null; function randnFix(k,t){ if(!noiseTab){ var r=mulberry32(99); noiseTab=[]; for(var i=0;i<2000;i++) noiseTab.push(randn(r)); } return noiseTab[k%2000]; }
+
+
+['b','se'].forEach(function(id){ $(id).addEventListener('input',render); });
+$('redraw').addEventListener('click',function(){ seedS=(Math.random()*1e9)|0; render(); });
+$('pc').addEventListener('click',function(){ $('b').value=0.02; render(); }); $('pm').addEventListener('click',function(){ $('b').value=0.25; render(); }); $('pw').addEventListener('click',function(){ $('b').value=0.6; render(); });
+window.addEventListener('resize',render); applyQuery({b:'b',se:'se'}); render();
+
+</script>
+</body>
+</html>

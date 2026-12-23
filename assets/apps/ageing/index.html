@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ageing simulator</title>
+<style>
+  :root { --blue:#0072B2; --orange:#D55E00; --green:#009E73; --pink:#CC79A7; --grey:#777; --line:#d9d9d9; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:10px 12px 14px; font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; font-size:13px; color:#222; background:#fff; line-height:1.35; }
+  h1 { font-size:15px; margin:0 0 2px; } .sub { color:var(--grey); margin:0 0 8px; }
+  .controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:6px 18px; margin-bottom:8px; }
+  .ctl label { display:flex; justify-content:space-between; font-weight:600; gap:6px; } .ctl label span { flex:1; }
+  .ctl output { font-weight:400; color:var(--blue); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  input[type=range], select { width:100%; margin:2px 0 0; } select { font:inherit; padding:2px; }
+  .btns { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:4px 0 8px; }
+  button { font:inherit; padding:3px 9px; border:1px solid #bbb; background:#f6f6f6; border-radius:4px; cursor:pointer; } button:hover { background:#ececec; }
+  .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; } @media (max-width:860px){ .grid{grid-template-columns:1fr;} }
+  .panel { border:1px solid var(--line); border-radius:4px; padding:4px 4px 2px; } .panel h2 { font-size:12px; margin:2px 4px 0; color:#333; }
+  canvas { width:100%; height:230px; display:block; }
+  .read { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:4px 18px; margin-top:8px; padding:6px 8px; background:#f7f9fb; border:1px solid var(--line); border-radius:4px; }
+  .read div span { font-weight:600; font-variant-numeric:tabular-nums; } .verdict { grid-column:1/-1; font-weight:600; } .ok{color:var(--green);} .bad{color:var(--orange);}
+  .note { color:var(--grey); margin:6px 0 0; font-size:12px; } label.chk { font-weight:400; display:inline-flex; gap:4px; align-items:center; }
+</style>
+</head>
+<body>
+<h1>The ageing simulator</h1>
+<p class="sub">A deposit grows at a constant mass rate with no removal. Each layer ages from the moment it is laid down, so its conductivity rises and the fouling resistance does not track the thickness.</p>
+<div class="controls">
+  <div class="ctl"><label for="tau"><span>Ageing time constant τ<sub>a</sub></span> <output id="tauO"></output></label><input id="tau" type="range" min="20" max="2000" step="10" value="240"></div>
+  <div class="ctl"><label for="lg"><span>Fresh-gel conductivity</span> <output id="lgO"></output></label><input id="lg" type="range" min="0.1" max="0.6" step="0.01" value="0.2"></div>
+  <div class="ctl"><label for="lc"><span>Aged (coke) conductivity</span> <output id="lcO"></output></label><input id="lc" type="range" min="0.4" max="2.0" step="0.05" value="1.0"></div>
+  <div class="ctl"><label for="g"><span>Thickness growth rate g</span> <output id="gO"></output></label><input id="g" type="range" min="0.2" max="3" step="0.05" value="1.0"></div>
+  <div class="ctl"><label for="H"><span>Horizon (years)</span> <output id="HO"></output></label><input id="H" type="range" min="1" max="15" step="1" value="3"></div>
+  <div class="ctl"><label for="tv"><span>Cross-section at time (fraction of horizon)</span> <output id="tvO"></output></label><input id="tv" type="range" min="0.02" max="1" step="0.01" value="1.0"></div>
+</div>
+<div class="btns"><button id="p60">τ<sub>a</sub> = 60 d</button><button id="p240">τ<sub>a</sub> = 240 d, 3 yr</button><button id="p1000">τ<sub>a</sub> = 1000 d</button><button id="long">Extend to 15 yr</button></div>
+<div class="grid">
+  <div class="panel"><h2>(a) Thickness and R<sub>f</sub> (dashed: Kern–Seaton fit)</h2><canvas id="cA"></canvas></div>
+  <div class="panel"><h2>(b) Effective conductivity δ/R<sub>f</sub></h2><canvas id="cB"></canvas></div>
+  <div class="panel"><h2>(c) Deposit cross-section</h2><canvas id="cC"></canvas></div>
+</div>
+<div class="read" id="read"></div>
+<p class="note">Synthetic deposit (L2.2 §3). Layers age with conversion y = 1 − exp(−age/τ<sub>a</sub>) and conductivity λ = λ<sub>gel</sub> + (λ<sub>coke</sub> − λ<sub>gel</sub>) y. No Unit A quantity appears.</p>
+<script>
+
+function $(id){ return document.getElementById(id); }
+function fmt(v,d){ return v.toFixed(d); }
+function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; var t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function randn(rng){ var u=0,v; while(u===0)u=rng(); v=rng(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+function setup(cv){ var dpr=window.devicePixelRatio||1, w=cv.clientWidth, h=cv.clientHeight; cv.width=w*dpr; cv.height=h*dpr;
+  var g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h); return {g:g,w:w,h:h}; }
+function ticks(lo,hi,n,f){ var st=(hi-lo)/n, o=[]; for(var i=0;i<=n;i++){ var v=lo+st*i; o.push({v:v,label:f(v)}); } return o; }
+function axes(c,m,xr,yr,xl,yl,xt,yt){
+  var g=c.g; g.strokeStyle='#999'; g.fillStyle='#444'; g.lineWidth=1; g.font='10px sans-serif';
+  g.beginPath(); g.moveTo(m.l,m.t); g.lineTo(m.l,c.h-m.b); g.lineTo(c.w-m.r,c.h-m.b); g.stroke();
+  var X=function(v){return m.l+(v-xr[0])/(xr[1]-xr[0])*(c.w-m.l-m.r);}, Y=function(v){return c.h-m.b-(v-yr[0])/(yr[1]-yr[0])*(c.h-m.t-m.b);};
+  g.textAlign='center'; xt.forEach(function(t){ g.fillText(t.label,X(t.v),c.h-m.b+12); g.beginPath(); g.moveTo(X(t.v),c.h-m.b); g.lineTo(X(t.v),c.h-m.b+3); g.stroke(); });
+  g.textAlign='right'; yt.forEach(function(t){ g.fillText(t.label,m.l-4,Y(t.v)+3); g.beginPath(); g.moveTo(m.l-3,Y(t.v)); g.lineTo(m.l,Y(t.v)); g.stroke(); });
+  g.textAlign='center'; g.fillText(xl,(m.l+c.w-m.r)/2,c.h-2);
+  g.save(); g.translate(10,(m.t+c.h-m.b)/2); g.rotate(-Math.PI/2); g.fillText(yl,0,0); g.restore();
+  return {X:X,Y:Y};
+}
+function curve(g,pts,color,w,dash){ g.strokeStyle=color; g.lineWidth=w; g.setLineDash(dash||[]); g.beginPath(); pts.forEach(function(p,i){ if(i===0)g.moveTo(p[0],p[1]); else g.lineTo(p[0],p[1]); }); g.stroke(); g.setLineDash([]); }
+function dot(g,x,y,r,color){ g.fillStyle=color; g.beginPath(); g.arc(x,y,r,0,6.2832); g.fill(); }
+function applyQuery(map){ try{ var q=new URLSearchParams(window.location.search); Object.keys(map).forEach(function(k){ if(q.has(k)) $(map[k]).value=q.get(k); }); }catch(e){} }
+
+/* ---------- maths (no DOM) ---------- */
+
+function lamOf(P,age){ return P.lc-(P.lc-P.lg)*Math.exp(-age/P.tau); }       // W/mK
+function profile(P, tmax, n){ // returns arrays t (days), delta (mm), R (1e-4 m2K/W), lamEff
+  var g=P.g/365.0, t=[0], d=[0], R=[0], le=[P.lg], r=0, i, dt=tmax/n;
+  for(i=1;i<=n;i++){ var tm=(i-0.5)*dt; r+=g*1e-3/lamOf(P,tm)*dt*1e4; t.push(i*dt); d.push(g*i*dt); R.push(r); le.push(d[i]*1e-3/(R[i]*1e-4)); }
+  return {t:t,d:d,R:R,le:le};
+}
+function ksFit(t,y,nfit){ // y over t[0..nfit]; fit R*(1-exp(-t/theta))
+  var best=null, th;
+  for(th=20; th<=20000; th*=1.02){ var sff=0, syf=0, i; for(i=0;i<=nfit;i++){ var f=1-Math.exp(-t[i]/th); sff+=f*f; syf+=y[i]*f; }
+    var Rs=syf/sff, sse=0; for(i=0;i<=nfit;i++){ var f2=1-Math.exp(-t[i]/th); sse+=(y[i]-Rs*f2)*(y[i]-Rs*f2); }
+    if(!best||sse<best.sse) best={Rs:Rs,th:th,sse:sse}; }
+  var ym=0,i2; for(i2=0;i2<=nfit;i2++) ym+=y[i2]; ym/=(nfit+1); var sst=0; for(i2=0;i2<=nfit;i2++) sst+=(y[i2]-ym)*(y[i2]-ym);
+  best.r2=1-best.sse/sst; return best;
+}
+if (typeof module!=='undefined') module.exports={profile:profile,ksFit:ksFit};
+
+/* ---------- drawing ---------- */
+
+function mix(a,b,f){ return [Math.round(a[0]+(b[0]-a[0])*f),Math.round(a[1]+(b[1]-a[1])*f),Math.round(a[2]+(b[2]-a[2])*f)]; }
+function render(){
+  var P={tau:parseFloat($('tau').value), lg:parseFloat($('lg').value), lc:parseFloat($('lc').value), g:parseFloat($('g').value)};
+  var H=parseFloat($('H').value), tv=parseFloat($('tv').value);
+  $('tauO').textContent=fmt(P.tau,0)+' d'; $('lgO').textContent=fmt(P.lg,2)+' W/mK'; $('lcO').textContent=fmt(P.lc,2)+' W/mK'; $('gO').textContent=fmt(P.g,2)+' mm/yr'; $('HO').textContent=fmt(H,0)+' yr'; $('tvO').textContent=fmt(tv,2)+' of the horizon';
+  var tmax=H*365, n=Math.round(tmax/2), pr=profile(P,tmax,n), i;
+  // (a) thickness and R_f
+  var c=setup($('cA')), m={l:40,r:36,t:8,b:30};
+  var dmax=P.g*H*1.05, Rmax=pr.R[n]*1.05;
+  var ax=axes(c,m,[0,H],[0,dmax],'time (years)','thickness (mm)',ticks(0,H,4,function(v){return fmt(v,0);}),ticks(0,dmax,4,function(v){return fmt(v,1);}));
+  curve(c.g,pr.t.map(function(t,k){return [ax.X(t/365),ax.Y(pr.d[k])];}),'#0072B2',2.4);
+  var Y2=function(v){return c.h-m.b-v/Rmax*(c.h-m.t-m.b);};
+  curve(c.g,pr.t.map(function(t,k){return [ax.X(t/365),Y2(pr.R[k])];}),'#D55E00',2.4,[6,3]);
+  c.g.fillStyle='#0072B2'; c.g.textAlign='left'; c.g.fillText('thickness',m.l+6,m.t+12); c.g.fillStyle='#D55E00'; c.g.fillText('R_f (right axis, '+fmt(Rmax,0)+' max)',m.l+6,m.t+24);
+  // (b) effective conductivity
+  c=setup($('cB')); m={l:40,r:10,t:8,b:30};
+  ax=axes(c,m,[0,H],[0,Math.max(P.lc,P.lg)*1.1],'time (years)','δ/R_f (W/mK)',ticks(0,H,4,function(v){return fmt(v,0);}),ticks(0,Math.max(P.lc,P.lg)*1.1,4,function(v){return fmt(v,2);}));
+  curve(c.g,[[ax.X(0),ax.Y(P.lc)],[ax.X(H),ax.Y(P.lc)]],'#bbb',1,[3,3]); curve(c.g,[[ax.X(0),ax.Y(P.lg)],[ax.X(H),ax.Y(P.lg)]],'#bbb',1,[3,3]);
+  curve(c.g,pr.t.slice(1).map(function(t,k){return [ax.X(t/365),ax.Y(pr.le[k+1])];}),'#009E73',2.4);
+  // (c) cross-section at time tv
+  c=setup($('cC')); var g=c.g, tcur=tv*tmax, ic=Math.max(1,Math.round(tcur/tmax*n)), th=pr.d[ic]/pr.d[n];
+  g.fillStyle='#bbb'; g.fillRect(14,20,40,c.h-50); g.fillStyle='#444'; g.font='10px sans-serif'; g.textAlign='center'; g.fillText('wall',34,14);
+  var x0=54, wmax=c.w-70, depth=wmax*th, L=60;
+  for(i=0;i<L;i++){ var age=tcur*(1-(i+0.5)/L), yc=1-Math.exp(-age/P.tau), col=mix([240,225,150],[70,55,40],yc); g.fillStyle='rgb('+col.join(',')+')'; g.fillRect(x0+depth*i/L,20,depth/L+1,c.h-50); }
+  g.strokeStyle='#444'; g.strokeRect(x0,20,Math.max(1,depth),c.h-50);
+  g.fillStyle='#444'; g.textAlign='right'; g.fillText('fluid side →',c.w-6,14);
+  g.textAlign='left'; g.fillText('t = '+fmt(tcur/365,2)+' yr, δ = '+fmt(pr.d[ic],2)+' mm, R_f = '+fmt(pr.R[ic],1)+'e-4',14,c.h-8);
+  g.fillText('dark = aged (high λ), light = fresh gel',14,c.h-20);
+  // readouts
+  var nf=Math.min(n,Math.round(3*365/2)), fit=ksFit(pr.t,pr.R,nf), t3=Math.min(n,Math.round(3*365/2));
+  function Rat(t){ return pr.R[Math.min(n,Math.round(t/ (tmax/n)))]; }
+  var r1=(Rat(365)-Rat(0.0001))/1, r3=(Rat(1095)-Rat(730))/1;
+  var html='';
+  html+='<div>Thickness grows at a constant <span>'+fmt(P.g,2)+' mm/yr</span> with no removal</div>';
+  html+='<div>R<sub>f</sub> at the horizon: <span>'+fmt(pr.R[n],1)+'</span> ×10⁻⁴ m²K/W; effective λ = <span>'+fmt(pr.le[n],2)+'</span> W/mK</div>';
+  html+='<div>Rate of R<sub>f</sub> in year 3 ÷ year 1: <span>'+(H>=3?fmt(r3/r1,2):'(horizon < 3 yr)')+'</span></div>';
+  html+='<div>Kern–Seaton fitted to years 0–'+fmt(Math.min(3,H),0)+': R<sub>f</sub>* = <span>'+fmt(fit.Rs,1)+'</span>, θ = <span>'+fmt(fit.th,0)+'</span> d, R² = <span>'+fmt(fit.r2,3)+'</span></div>';
+  html+='<div>Long-time slope g/λ<sub>coke</sub>: <span>'+fmt(P.g*1e-3/P.lc*1e4,1)+'</span> ×10⁻⁴ m²K/W per year</div>';
+  html+='<div>R<sub>f</sub> at the horizon against the fitted asymptote: <span>'+fmt(pr.R[n]/fit.Rs,2)+'</span>×</div>';
+  html+='<div class="verdict bad">A falling apparent rate is not an asymptote: with constant deposition and no removal, a Kern–Seaton fit over a few years looks excellent and then fails.</div>';
+  $('read').innerHTML=html;
+  // overlay KS fit on panel (a)? draw in (b) none; add dashed KS in (a) (scaled on the R_f axis)
+  c=null;
+  var ca=$('cA').getContext('2d'); var dpr=window.devicePixelRatio||1; ca.setTransform(dpr,0,0,dpr,0,0);
+  ca.setLineDash([2,3]); ca.strokeStyle='#333'; ca.lineWidth=1.4; ca.beginPath();
+  var cw=$('cA').clientWidth, ch=$('cA').clientHeight, mm={l:40,r:36,t:8,b:30};
+  for(i=0;i<=n;i+=Math.max(1,Math.round(n/200))){ var xx=mm.l+(pr.t[i]/365)/H*(cw-mm.l-mm.r), val=fit.Rs*(1-Math.exp(-pr.t[i]/fit.th)), yy=ch-mm.b-val/Rmax*(ch-mm.t-mm.b); if(i===0)ca.moveTo(xx,yy); else ca.lineTo(xx,yy); }
+  ca.stroke(); ca.setLineDash([]);
+}
+
+
+['tau','lg','lc','g','H','tv'].forEach(function(id){ $(id).addEventListener('input',render); });
+$('p60').addEventListener('click',function(){ $('tau').value=60; render(); }); $('p240').addEventListener('click',function(){ $('tau').value=240; $('H').value=3; render(); }); $('p1000').addEventListener('click',function(){ $('tau').value=1000; render(); }); $('long').addEventListener('click',function(){ $('H').value=15; $('tv').value=1; render(); });
+window.addEventListener('resize',render); applyQuery({tau:'tau',lg:'lg',lc:'lc',g:'g',H:'H',tv:'tv'}); render();
+
+</script>
+</body>
+</html>

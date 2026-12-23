@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The 10 K trap: an Arrhenius fit over a narrow temperature window</title>
+<style>
+  :root { --blue:#0072B2; --orange:#D55E00; --green:#009E73; --grey:#777; --line:#d9d9d9; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:10px 12px 14px; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+         font-size:13px; color:#222; background:#fff; line-height:1.35; }
+  h1 { font-size:15px; margin:0 0 2px; }
+  .sub { color:var(--grey); margin:0 0 8px; }
+  .controls { display:grid; grid-template-columns: repeat(auto-fit, minmax(210px,1fr)); gap:6px 18px; margin-bottom:8px; }
+  .ctl label { display:flex; justify-content:space-between; font-weight:600; }
+  .ctl output { font-weight:400; color:var(--blue); font-variant-numeric: tabular-nums; }
+  input[type=range] { width:100%; margin:2px 0 0; }
+  .btns { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:4px 0 8px; }
+  button { font:inherit; padding:3px 9px; border:1px solid #bbb; background:#f6f6f6; border-radius:4px; cursor:pointer; }
+  button:hover { background:#ececec; }
+  .grid { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap:8px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .panel { border:1px solid var(--line); border-radius:4px; padding:4px 4px 2px; }
+  .panel h2 { font-size:12px; margin:2px 4px 0; color:#333; }
+  canvas { width:100%; height:230px; display:block; }
+  .read { display:grid; grid-template-columns: repeat(auto-fit, minmax(240px,1fr)); gap:4px 18px; margin-top:8px; padding:6px 8px;
+          background:#f7f9fb; border:1px solid var(--line); border-radius:4px; }
+  .read div span { font-weight:600; font-variant-numeric: tabular-nums; }
+  .verdict { grid-column: 1 / -1; font-weight:600; }
+  .ok { color:var(--green); } .bad { color:var(--orange); }
+  .note { color:var(--grey); margin:6px 0 0; font-size:12px; }
+  label.chk { font-weight:400; display:inline-flex; gap:4px; align-items:center; }
+</style>
+</head>
+<body>
+<h1>The 10 K trap</h1>
+<p class="sub">Twenty noisy rate measurements are generated from one true Arrhenius law and fitted over a temperature window.
+Two very different activation energies are then compared with the data. Widen the window and watch the confidence region close.</p>
+
+<div class="controls">
+  <div class="ctl"><label for="win"><span>Window width ΔT</span> <output id="winO"></output></label><input id="win" type="range" min="2" max="200" step="1" value="10"></div>
+  <div class="ctl"><label for="noise"><span>Relative noise on each rate</span> <output id="noiseO"></output></label><input id="noise" type="range" min="1" max="15" step="0.5" value="10"></div>
+  <div class="ctl"><label for="npts"><span>Number of points n</span> <output id="nO"></output></label><input id="npts" type="range" min="6" max="60" step="1" value="20"></div>
+  <div class="ctl"><label for="tc"><span>Window centre (film temperature)</span> <output id="tcO"></output></label><input id="tc" type="range" min="150" max="350" step="5" value="230"></div>
+  <div class="ctl"><label for="e1"><span>Law 1: E<sub>a</sub></span> <output id="e1O"></output></label><input id="e1" type="range" min="10" max="100" step="1" value="30"></div>
+  <div class="ctl"><label for="e2"><span>Law 2: E<sub>a</sub></span> <output id="e2O"></output></label><input id="e2" type="range" min="10" max="150" step="1" value="70"></div>
+  <div class="ctl"><label for="et"><span>True E<sub>a</sub> (generates the data)</span> <output id="etO"></output></label><input id="et" type="range" min="10" max="150" step="1" value="50"></div>
+</div>
+<div class="btns">
+  <button id="redraw">New noise realisation</button>
+  <button id="p10">Preset: 10 K window</button>
+  <button id="p150">Preset: 150 K window</button>
+  <label class="chk"><input type="checkbox" id="showTrue"> show the true law</label>
+</div>
+
+<div class="grid">
+  <div class="panel"><h2>(a) Inside the window</h2><canvas id="cA"></canvas></div>
+  <div class="panel"><h2>(b) Over a wide range (log scale)</h2><canvas id="cB"></canvas></div>
+  <div class="panel"><h2>(c) 95% confidence region for (E<sub>a</sub>, ln a<sub>1</sub>)</h2><canvas id="cC"></canvas></div>
+</div>
+
+<div class="read" id="read"></div>
+<p class="note">Illustrative synthetic data; no plant record is used. The activation energy is in kJ/mol, rates are relative to the fitted rate at the window centre, and noise is multiplicative and independent
+(the assumptions of L4.2 §5). Confidence region: ordinary least squares in (ln rate, 1/T) with the noise level known.</p>
+
+<script>
+/* ---------------- pure maths (no DOM) ---------------- */
+var Rg = 8.314e-3; // kJ/(mol K)
+function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; var t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function randn(rng){ var u=0,v=0; while(u===0)u=rng(); v=rng(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+function erfc(x){ // Numerical Recipes erfc approximation, |error| < 1.2e-7
+  var z=Math.abs(x), t=1/(1+0.5*z);
+  var r=t*Math.exp(-z*z-1.26551223+t*(1.00002368+t*(0.37409196+t*(0.09678418+t*(-0.18628806+t*(0.27886807+t*(-1.13520398+t*(1.48851587+t*(-0.82215223+t*0.17087277)))))))));
+  return x>=0 ? r : 2-r; }
+function tQuant975(df){ var z=1.959964; var z3=z*z*z, z5=z3*z*z;
+  return z + (z3+z)/(4*df) + (5*z5+16*z3+3*z)/(96*df*df); }
+function simulate(P, noiseSeed){
+  // P: {T0 (K), dT, n, sigma (relative), Etrue}
+  var n=P.n, T=[], x=[], y=[], rng=mulberry32(noiseSeed);
+  var x0=-1/(Rg*P.T0);
+  for(var i=0;i<n;i++){ var Ti=P.T0-P.dT/2 + P.dT*i/(n-1); T.push(Ti); x.push(-1/(Rg*Ti)); }
+  for(var j=0;j<n;j++){ y.push(P.Etrue*(x[j]-x0) + P.sigma*randn(rng)); }  // ln rate relative to rate at T0 (true)
+  return {T:T,x:x,y:y,x0:x0};
+}
+function fit(S, P){
+  var n=S.x.length, xb=0, yb=0, i;
+  for(i=0;i<n;i++){ xb+=S.x[i]; yb+=S.y[i]; } xb/=n; yb/=n;
+  var Sxx=0, Sxy=0, rss=0;
+  for(i=0;i<n;i++){ Sxx+=(S.x[i]-xb)*(S.x[i]-xb); Sxy+=(S.x[i]-xb)*(S.y[i]-yb); }
+  var E=Sxy/Sxx, c=yb;                          // ln r = c + E (x - xb)
+  for(i=0;i<n;i++){ var r=S.y[i]-(c+E*(S.x[i]-xb)); rss+=r*r; }
+  var Th=-1/(Rg*xb);                              // harmonic-mean temperature, 1/Th = mean(1/T)
+  var seE=P.sigma/Math.sqrt(Sxx);                 // known-noise standard error of E
+  var seC=P.sigma/Math.sqrt(n);
+  var s2=rss/(n-2), seEhat=Math.sqrt(s2/Sxx);    // estimated-noise standard error
+  var K=Rg*P.T0*P.T0/P.dT;
+  return {E:E,c:c,xb:xb,Th:Th,Sxx:Sxx,seE:seE,seC:seC,seEhat:seEhat,K:K,seClosed:K*P.sigma*Math.sqrt(12/n),df:n-2,rss:rss};
+}
+function lawVsData(F, Ek, sigma){ // chi^2 difference of a fixed-E law (level refitted) against the best fit
+  var d2=(Ek-F.E)*(Ek-F.E)*F.Sxx/(sigma*sigma);
+  return {dchi2:d2, p:erfc(Math.sqrt(d2/2))};
+}
+function ellipsePoints(F, nPts){ // 95% joint region for (E, lnA) with lnA = c + E/(Rg*Th)
+  var out=[], r=Math.sqrt(5.991465);
+  for(var k=0;k<=nPts;k++){ var a=2*Math.PI*k/nPts; var dE=r*F.seE*Math.cos(a), dc=r*F.seC*Math.sin(a);
+    var E=F.E+dE, c=F.c+dc; out.push([E, c + E/(Rg*F.Th)]); }
+  return out;
+}
+function rateAt(F, E, T){ // law with the given E, level matched to the data (c refitted: c_k = mean(y) - E*0 -> uses fitted level at xb)
+  var x=-1/(Rg*T); return Math.exp(F.c + E*(x-F.xb)); }
+if (typeof module !== 'undefined') module.exports = {simulate:simulate, fit:fit, lawVsData:lawVsData, ellipsePoints:ellipsePoints, rateAt:rateAt, tQuant975:tQuant975, erfc:erfc};
+
+/* ---------------- drawing ---------------- */
+function $(id){ return document.getElementById(id); }
+function fmt(v,d){ return v.toFixed(d); }
+var seed=12345;
+function params(){
+  return { T0:parseFloat($('tc').value)+273.15, dT:parseFloat($('win').value), n:parseInt($('npts').value,10),
+           sigma:parseFloat($('noise').value)/100, Etrue:parseFloat($('et').value), E1:parseFloat($('e1').value), E2:parseFloat($('e2').value) };
+}
+function setup(cv){ var dpr=window.devicePixelRatio||1, w=cv.clientWidth, h=cv.clientHeight; cv.width=w*dpr; cv.height=h*dpr;
+  var g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h); return {g:g,w:w,h:h}; }
+function axes(c, m, xr, yr, xl, yl, xt, yt, ylog){
+  var g=c.g; g.strokeStyle='#999'; g.fillStyle='#444'; g.lineWidth=1; g.font='10px sans-serif';
+  g.beginPath(); g.moveTo(m.l,m.t); g.lineTo(m.l,c.h-m.b); g.lineTo(c.w-m.r,c.h-m.b); g.stroke();
+  var X=function(v){return m.l+(v-xr[0])/(xr[1]-xr[0])*(c.w-m.l-m.r);};
+  var Y=function(v){return c.h-m.b-(v-yr[0])/(yr[1]-yr[0])*(c.h-m.t-m.b);};
+  g.textAlign='center'; xt.forEach(function(t){ g.fillText(t.label,X(t.v),c.h-m.b+12); g.beginPath(); g.moveTo(X(t.v),c.h-m.b); g.lineTo(X(t.v),c.h-m.b+3); g.stroke(); });
+  g.textAlign='right'; yt.forEach(function(t){ g.fillText(t.label,m.l-4,Y(t.v)+3); g.beginPath(); g.moveTo(m.l-3,Y(t.v)); g.lineTo(m.l,Y(t.v)); g.stroke(); });
+  g.textAlign='center'; g.fillText(xl,(m.l+c.w-m.r)/2,c.h-2);
+  g.save(); g.translate(10,(m.t+c.h-m.b)/2); g.rotate(-Math.PI/2); g.fillText(yl,0,0); g.restore();
+  return {X:X,Y:Y};
+}
+function ticks(lo,hi,n,fmtf){ var step=(hi-lo)/n, out=[]; for(var i=0;i<=n;i++){ var v=lo+step*i; out.push({v:v,label:fmtf(v)}); } return out; }
+function curve(g,pts,color,w,dash){ g.strokeStyle=color; g.lineWidth=w; g.setLineDash(dash||[]); g.beginPath(); pts.forEach(function(p,i){ if(i===0)g.moveTo(p[0],p[1]); else g.lineTo(p[0],p[1]); }); g.stroke(); g.setLineDash([]); }
+
+function render(){
+  var P=params();
+  $('winO').textContent=fmt(P.dT,0)+' K'; $('noiseO').textContent=fmt(P.sigma*100,1)+' %'; $('nO').textContent=P.n;
+  $('tcO').textContent=fmt(P.T0-273.15,0)+' °C ('+fmt(P.T0,0)+' K)'; $('e1O').textContent=P.E1+' kJ/mol'; $('e2O').textContent=P.E2+' kJ/mol'; $('etO').textContent=P.Etrue+' kJ/mol';
+  var S=simulate(P,seed), F=fit(S,P);
+  var show=$('showTrue').checked, i;
+
+  // ---- (a) data and the two laws inside the window
+  var c=setup($('cA')), m={l:40,r:20,t:8,b:30};
+  var Tlo=P.T0-P.dT/2-0.15*P.dT, Thi=P.T0+P.dT/2+0.15*P.dT;
+  var ymin=1e9, ymax=-1e9;
+  for(i=0;i<S.y.length;i++){ var v=Math.exp(S.y[i]); if(v<ymin)ymin=v; if(v>ymax)ymax=v; }
+  [P.E1,P.E2].forEach(function(E){ [Tlo,Thi].forEach(function(T){ var v=rateAt(F,E,T); if(v<ymin)ymin=v; if(v>ymax)ymax=v; }); });
+  var pad=(ymax-ymin)*0.08; ymin=Math.max(0,ymin-pad); ymax+=pad;
+  var ax=axes(c,m,[Tlo-273.15,Thi-273.15],[ymin,ymax],'film temperature (°C)','rate (relative)',ticks(Tlo-273.15,Thi-273.15,4,function(v){return fmt(v,P.dT<20?1:0);}),ticks(ymin,ymax,4,function(v){return fmt(v,2);}));
+  var grid=[]; for(i=0;i<=60;i++){ grid.push(Tlo+(Thi-Tlo)*i/60); }
+  [[P.E1,'#0072B2'],[P.E2,'#D55E00']].forEach(function(pr){ curve(c.g,grid.map(function(T){return [ax.X(T-273.15),ax.Y(rateAt(F,pr[0],T))];}),pr[1],2.2); });
+  if(show) curve(c.g,grid.map(function(T){return [ax.X(T-273.15),ax.Y(Math.exp(P.Etrue*(-1/(Rg*T)-S.x0)))];}),'#333',1.4,[5,3]);
+  c.g.fillStyle='#000'; for(i=0;i<S.T.length;i++){ c.g.beginPath(); c.g.arc(ax.X(S.T[i]-273.15),ax.Y(Math.exp(S.y[i])),2.6,0,6.2832); c.g.fill(); }
+  c.g.font='10px sans-serif'; c.g.textAlign='left'; c.g.fillStyle='#0072B2'; c.g.fillText('E\u2090 = '+P.E1,m.l+6,m.t+10); c.g.fillStyle='#D55E00'; c.g.fillText('E\u2090 = '+P.E2,m.l+6,m.t+22);
+
+  // ---- (b) wide range, log scale
+  c=setup($('cB')); m={l:40,r:8,t:8,b:30};
+  var Wlo=P.T0-120, Whi=P.T0+130, wy=[], gridW=[]; for(i=0;i<=80;i++){ gridW.push(Wlo+(Whi-Wlo)*i/80); }
+  var lo=1e9, hi=-1e9; [P.E1,P.E2].forEach(function(E){ gridW.forEach(function(T){ var l=Math.log10(rateAt(F,E,T)); if(l<lo)lo=l; if(l>hi)hi=l; }); });
+  lo=Math.floor(lo)-0.0; hi=Math.ceil(hi);
+  var yt=[]; for(var d=lo; d<=hi; d+=Math.max(1,Math.round((hi-lo)/5))) yt.push({v:d,label:'1e'+d});
+  ax=axes(c,m,[Wlo-273.15,Whi-273.15],[lo,hi],'film temperature (°C)','rate (relative, log)',ticks(Wlo-273.15,Whi-273.15,5,function(v){return fmt(v,0);}),yt);
+  c.g.fillStyle='rgba(120,120,120,0.18)'; var xa=ax.X(P.T0-P.dT/2-273.15), xb2=ax.X(P.T0+P.dT/2-273.15); c.g.fillRect(xa,m.t,Math.max(2,xb2-xa),c.h-m.t-m.b);
+  [[P.E1,'#0072B2'],[P.E2,'#D55E00']].forEach(function(pr){ curve(c.g,gridW.map(function(T){return [ax.X(T-273.15),ax.Y(Math.log10(rateAt(F,pr[0],T)))];}),pr[1],2.2); });
+  if(show) curve(c.g,gridW.map(function(T){return [ax.X(T-273.15),ax.Y(Math.log10(Math.exp(P.Etrue*(-1/(Rg*T)-S.x0))))];}),'#333',1.4,[5,3]);
+  c.g.fillStyle='#666'; c.g.font='10px sans-serif'; c.g.textAlign='left'; c.g.fillText('fitting window',Math.min(xa+4,c.w-m.r-70),m.t+11);
+
+  // ---- (c) joint confidence region in (Ea, ln a1)
+  c=setup($('cC')); m={l:40,r:8,t:8,b:30};
+  var Emax=150, Amax=Emax/(Rg*P.T0)*1.0;
+  ax=axes(c,m,[0,Emax],[0,Amax],'E\u2090 (kJ/mol)','ln a\u2081',ticks(0,Emax,5,function(v){return fmt(v,0);}),ticks(0,Amax,4,function(v){return fmt(v,0);}));
+  // compensation line: lnA = const + E/(Rg*T0) through the best fit
+  var lnA0=F.c+F.E/(Rg*F.Th);
+  curve(c.g,[[ax.X(0),ax.Y(lnA0-F.E/(Rg*P.T0))],[ax.X(Emax),ax.Y(lnA0+(Emax-F.E)/(Rg*P.T0))]],'#999',1,[4,3]);
+  var el=ellipsePoints(F,120).map(function(p){return [ax.X(p[0]),ax.Y(p[1])];});
+  c.g.fillStyle='rgba(0,114,178,0.25)'; c.g.beginPath(); el.forEach(function(p,k){ if(k===0)c.g.moveTo(p[0],p[1]); else c.g.lineTo(p[0],p[1]); }); c.g.closePath(); c.g.fill(); curve(c.g,el,'#0072B2',1.6);
+  [[P.E1,'#0072B2','1'],[P.E2,'#D55E00','2']].forEach(function(pr){ var lnA=F.c+pr[0]*(1/(Rg*F.Th)); c.g.fillStyle=pr[1]; c.g.beginPath(); c.g.arc(ax.X(pr[0]),ax.Y(lnA),4,0,6.2832); c.g.fill(); c.g.fillText(pr[2],ax.X(pr[0])+6,ax.Y(lnA)-4); });
+  c.g.fillStyle='#000'; c.g.beginPath(); c.g.arc(ax.X(F.E),ax.Y(lnA0),3,0,6.2832); c.g.fill();
+  if(show){ c.g.strokeStyle='#333'; c.g.lineWidth=1.4; var tA=F.c+P.Etrue/(Rg*F.Th); c.g.beginPath(); c.g.moveTo(ax.X(P.Etrue)-5,ax.Y(tA)); c.g.lineTo(ax.X(P.Etrue)+5,ax.Y(tA)); c.g.moveTo(ax.X(P.Etrue),ax.Y(tA)-5); c.g.lineTo(ax.X(P.Etrue),ax.Y(tA)+5); c.g.stroke(); }
+  c.g.fillStyle='#666'; c.g.textAlign='left'; c.g.fillText('dashed: gradient 1/(R T\u2080)',m.l+6,m.t+11);
+
+  // ---- readouts
+  var t=tQuant975(F.df), l1=lawVsData(F,P.E1,P.sigma), l2=lawVsData(F,P.E2,P.sigma);
+  var ratioLow=rateAt(F,P.E1,P.T0-100)/rateAt(F,P.E2,P.T0-100), ratioHigh=rateAt(F,P.E2,P.T0+120)/rateAt(F,P.E1,P.T0+120);
+  function pv(p){ return p<0.001?'< 0.001':'= '+fmt(p,3); }
+  var both = (l1.p>0.05 && l2.p>0.05);
+  var html='';
+  html+='<div>Rate contrast across the window, E<sub>a</sub>/K: <span>'+fmt(F.E/F.K*100,1)+' %</span> (K = R T\u2080\u00b2/\u0394T = <span>'+fmt(F.K,1)+'</span> kJ/mol)</div>';
+  html+='<div>Fitted E<sub>a</sub>: <span>'+fmt(F.E,1)+' \u00b1 '+fmt(t*F.seEhat,1)+'</span> kJ/mol (95%, estimated noise)</div>';
+  html+='<div>Standard error of E<sub>a</sub>: closed form K\u03c3\u221a(12/n) = <span>'+fmt(F.seClosed,1)+'</span>, exact (known \u03c3) = <span>'+fmt(F.seE,1)+'</span> kJ/mol</div>';
+  html+='<div>Rate precision needed for \u00b15 kJ/mol: <span>'+fmt(500/F.K,2)+' %</span> on the contrast</div>';
+  html+='<div>Law 1 (E<sub>a</sub> = '+P.E1+') against the data: \u0394\u03c7\u00b2 = <span>'+fmt(l1.dchi2,2)+'</span>, p <span>'+pv(l1.p)+'</span></div>';
+  html+='<div>Law 2 (E<sub>a</sub> = '+P.E2+') against the data: \u0394\u03c7\u00b2 = <span>'+fmt(l2.dchi2,2)+'</span>, p <span>'+pv(l2.p)+'</span></div>';
+  html+='<div>Outside the window, the two laws differ by <span>\u00d7'+fmt(ratioLow,1)+'</span> at 100 K below and <span>\u00d7'+fmt(ratioHigh,1)+'</span> at 120 K above</div>';
+  html+='<div class="verdict '+(both?'bad':'ok')+'">'+(both?'Neither law can be rejected by these data, yet they disagree by an order of magnitude away from the window: the trap.':'At least one of the two laws is rejected at the 5% level: this window and noise level can tell them apart.')+'</div>';
+  $('read').innerHTML=html;
+}
+['win','noise','npts','tc','e1','e2','et'].forEach(function(id){ $(id).addEventListener('input',render); });
+$('showTrue').addEventListener('change',render);
+$('redraw').addEventListener('click',function(){ seed=(Math.random()*1e9)|0; render(); });
+$('p10').addEventListener('click',function(){ $('win').value=10; $('noise').value=10; $('npts').value=20; seed=12345; render(); });
+$('p150').addEventListener('click',function(){ $('win').value=150; $('noise').value=10; $('npts').value=20; seed=12345; render(); });
+window.addEventListener('resize',render);
+(function(){ try{ var q=new URLSearchParams(window.location.search), map={win:'win',noise:'noise',n:'npts',tc:'tc',e1:'e1',e2:'e2',et:'et'};
+  Object.keys(map).forEach(function(k){ if(q.has(k)) $(map[k]).value=q.get(k); }); if(q.get('true')==='1') $('showTrue').checked=true; }catch(e){} })();
+render();
+</script>
+</body>
+</html>

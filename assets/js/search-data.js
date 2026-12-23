@@ -394,7 +394,22 @@ ninja.data = [{
             },},{id: "news-a-simple-inline-announcement-with-markdown-emoji-sparkles-smile",
           title: 'A simple inline announcement with Markdown emoji! :sparkles: :smile:',
           description: "",
-          section: "News",},{id: "notes-heat-exchanger-fouling",
+          section: "News",},{id: "notes-appendix-a-mathematical-foundations-of-lévy-processes",
+          title: 'Appendix A: Mathematical Foundations of Lévy Processes',
+          description: "Optional mathematical notes for L5.1, characteristic functions and infinite divisibility, the formal Lévy–Khintchine theorem and its integrability condition, the Lévy–Itô decomposition and compensation, and finite versus infinite variation.",
+          section: "Notes",handler: () => {
+              window.location.href = "/notes/fouling/appendix-a/";
+            },},{id: "notes-appendix-b-subordinators-and-distributional-properties",
+          title: 'Appendix B: Subordinators and Distributional Properties',
+          description: "Optional mathematical notes for L5.2, the characterisation of subordinators, Bernstein functions, exact triplets and Laplace exponents of the common families, the compound Poisson approximation of infinite-activity processes, and further reading.",
+          section: "Notes",handler: () => {
+              window.location.href = "/notes/fouling/appendix-b/";
+            },},{id: "notes-",
+          title: '',
+          description: "",
+          section: "Notes",handler: () => {
+              window.location.href = "/notes/fouling/frontier/";
+            },},{id: "notes-heat-exchanger-fouling",
           title: 'Heat Exchanger Fouling',
           description: "A six-session graduate series, from the fouling resistance to stochastic fouling models.",
           section: "Notes",handler: () => {
@@ -439,14 +454,24 @@ ninja.data = [{
           description: "What thermal and hydraulic measurements reveal about a deposit, separating thickness from conductivity, thermo-hydraulic coupling, lumped versus distributed models, and monitoring from plant measurements.",
           section: "Notes",handler: () => {
               window.location.href = "/notes/fouling/l4/";
-            },},{id: "notes-l5-probabilistic-preliminaries-and-the-lévy-formalism",
-          title: 'L5. Probabilistic Preliminaries and the Lévy Formalism',
-          description: "Lévy processes, the Lévy–Khintchine triplet, the Lévy–Itô decomposition, and why a monotone deposit forces a subordinator.",
+            },},{id: "notes-l5-2-subordinators-and-stochastic-degradation-models",
+          title: 'L5.2 Subordinators and Stochastic Degradation Models',
+          description: "Why monotone deposition requires a subordinator, Laplace exponents and Bernstein functions, the compound Poisson, gamma, inverse Gaussian and tempered stable families, moment matching, first passage to a cleaning threshold, and measurement noise.",
+          section: "Notes",handler: () => {
+              window.location.href = "/notes/fouling/l5-2/";
+            },},{id: "notes-l5-1-from-random-deposition-events-to-lévy-processes",
+          title: 'L5.1 From Random Deposition Events to Lévy Processes',
+          description: "Why a deterministic trajectory is not enough, compound Poisson deposition, independent and stationary increments, infinite divisibility, Lévy measures, the Lévy–Khintchine representation and the Lévy–Itô decomposition.",
           section: "Notes",handler: () => {
               window.location.href = "/notes/fouling/l5/";
-            },},{id: "notes-l6-stochastic-fouling-and-what-to-do-about-it",
-          title: 'L6. Stochastic Fouling, and What to Do About It',
-          description: "The first-moment identity, variance as the discriminator, the measurement-noise loop, first passage and remaining useful life, ISO 14224, cleaning economics and mitigation.",
+            },},{id: "notes-l6-2-condition-based-maintenance-and-fouling-mitigation",
+          title: 'L6.2 Condition-Based Maintenance and Fouling Mitigation',
+          description: "First passage and remaining useful life, state estimation, maintenance records, cleaning as a decision under uncertainty, fouling economics, mitigation and cleaning technology, and networks.",
+          section: "Notes",handler: () => {
+              window.location.href = "/notes/fouling/l6-2/";
+            },},{id: "notes-l6-1-stochastic-fouling-and-mechanism-identifiability",
+          title: 'L6.1 Stochastic Fouling and Mechanism Identifiability',
+          description: "The stochastic deposition–removal model, the first-moment identity, identical means from different mechanisms, variance and skewness signatures, measurement noise, and practical observability.",
           section: "Notes",handler: () => {
               window.location.href = "/notes/fouling/l6/";
             },},{id: "projects-heat-exchangers-fouling-theory",
