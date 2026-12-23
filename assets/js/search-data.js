@@ -399,9 +399,14 @@ ninja.data = [{
           description: "A six-session graduate series, from the fouling resistance to stochastic fouling models.",
           section: "Notes",handler: () => {
               window.location.href = "/notes/fouling/";
-            },},{id: "notes-l1-the-fouling-resistance-what-it-is-and-what-it-is-not",
-          title: 'L1. The Fouling Resistance: what it is, and what it is not',
-          description: "Biot–NTU regimes, TEMA factors as design Biot numbers, and the reconstruction of R_f.",
+            },},{id: "notes-l1-2-what-the-fouling-resistance-can-and-cannot-tell-us",
+          title: 'L1.2 What the Fouling Resistance Can and Cannot Tell Us',
+          description: "Reference states and the apparent fouling resistance, deposit thickness, conductivity and ageing, negative resistances, pressure drop, and the Unit A record.",
+          section: "Notes",handler: () => {
+              window.location.href = "/notes/fouling/l1-2/";
+            },},{id: "notes-l1-1-fouling-resistance-and-heat-exchanger-performance",
+          title: 'L1.1 Fouling Resistance and Heat-Exchanger Performance',
+          description: "LMTD and effectiveness–NTU, the resistance stack, the fouling Biot number, TEMA allowances as design Biot numbers, and the two Biot numbers.",
           section: "Notes",handler: () => {
               window.location.href = "/notes/fouling/l1/";
             },},{id: "notes-l2-mechanisms-and-stages",
