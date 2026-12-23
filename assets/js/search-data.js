@@ -429,9 +429,14 @@ ninja.data = [{
           description: "From the mass balance to the resistance-rate equation, the four canonical curves, the Kern–Seaton model and its asymptote, and what an asymptotic curve can and cannot identify.",
           section: "Notes",handler: () => {
               window.location.href = "/notes/fouling/l3/";
-            },},{id: "notes-l4-fitting-and-why-it-is-hard",
-          title: 'L4. Fitting, and Why It Is Hard',
-          description: "The Ebert–Panchal threshold model, distributed models, and why a fitted activation energy mostly restates the temperature range of the data.",
+            },},{id: "notes-l4-2-parameter-estimation-identifiability-and-model-uncertainty",
+          title: 'L4.2 Parameter Estimation, Identifiability and Model Uncertainty',
+          description: "Fitting a fouling model to observations, optimisation difficulties, structural and practical identifiability, the Arrhenius compensation effect, temperature range and parameter uncertainty, reparameterisation, and extrapolation.",
+          section: "Notes",handler: () => {
+              window.location.href = "/notes/fouling/l4-2/";
+            },},{id: "notes-l4-1-thermo-hydraulic-fouling-analysis-and-condition-monitoring",
+          title: 'L4.1 Thermo-Hydraulic Fouling Analysis and Condition Monitoring',
+          description: "What thermal and hydraulic measurements reveal about a deposit, separating thickness from conductivity, thermo-hydraulic coupling, lumped versus distributed models, and monitoring from plant measurements.",
           section: "Notes",handler: () => {
               window.location.href = "/notes/fouling/l4/";
             },},{id: "notes-l5-probabilistic-preliminaries-and-the-lévy-formalism",
