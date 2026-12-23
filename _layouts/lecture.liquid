@@ -51,4 +51,13 @@ layout: page
       <span>{% if next_n %}<a href="{{ next_n.url | relative_url }}">{{ next_n.title }} &rarr;</a>{% endif %}</span>
     </nav>
   {% endif %}
+  <script>
+    /* embedded demonstrations report their content height so the iframe can fit it */
+    window.addEventListener('message', function (e) {
+      if (!e.data || !e.data.fouling_app_height) return;
+      document.querySelectorAll('iframe.app-frame').forEach(function (f) {
+        if (f.contentWindow === e.source) f.style.height = (e.data.fouling_app_height + 6) + 'px';
+      });
+    });
+  </script>
 </div>

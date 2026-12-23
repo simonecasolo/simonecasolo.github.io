@@ -15,7 +15,7 @@
   input[type=range], select { width:100%; margin:2px 0 0; } select { font:inherit; padding:2px; }
   .btns { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:4px 0 8px; }
   button { font:inherit; padding:3px 9px; border:1px solid #bbb; background:#f6f6f6; border-radius:4px; cursor:pointer; } button:hover { background:#ececec; }
-  .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; } @media (max-width:860px){ .grid{grid-template-columns:1fr;} }
+  .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; } @media (max-width:900px){ .grid{grid-template-columns:repeat(2,minmax(0,1fr));} } @media (max-width:520px){ .grid{grid-template-columns:1fr;} }
   .panel { border:1px solid var(--line); border-radius:4px; padding:4px 4px 2px; } .panel h2 { font-size:12px; margin:2px 4px 0; color:#333; }
   canvas { width:100%; height:230px; display:block; }
   .read { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:4px 18px; margin-top:8px; padding:6px 8px; background:#f7f9fb; border:1px solid var(--line); border-radius:4px; }
@@ -58,6 +58,8 @@ function axes(c,m,xr,yr,xl,yl,xt,yt){
 }
 function curve(g,pts,color,w,dash){ g.strokeStyle=color; g.lineWidth=w; g.setLineDash(dash||[]); g.beginPath(); pts.forEach(function(p,i){ if(i===0)g.moveTo(p[0],p[1]); else g.lineTo(p[0],p[1]); }); g.stroke(); g.setLineDash([]); }
 function dot(g,x,y,r,color){ g.fillStyle=color; g.beginPath(); g.arc(x,y,r,0,6.2832); g.fill(); }
+function reportHeight(){ try{ parent.postMessage({fouling_app_height:document.documentElement.scrollHeight},'*'); }catch(e){} }
+window.addEventListener('load',reportHeight); if(window.ResizeObserver){ new ResizeObserver(reportHeight).observe(document.body); }
 function applyQuery(map){ try{ var q=new URLSearchParams(window.location.search); Object.keys(map).forEach(function(k){ if(q.has(k)) $(map[k]).value=q.get(k); }); }catch(e){} }
 
 /* ---------- maths (no DOM) ---------- */
