@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From compound Poisson to gamma</title>
+<style>
+  :root { --blue:#0072B2; --orange:#D55E00; --green:#009E73; --pink:#CC79A7; --grey:#777; --line:#d9d9d9; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:10px 12px 14px; font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; font-size:13px; color:#222; background:#fff; line-height:1.35; }
+  h1 { font-size:15px; margin:0 0 2px; } .sub { color:var(--grey); margin:0 0 8px; }
+  .controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:6px 18px; margin-bottom:8px; }
+  .ctl label { display:flex; justify-content:space-between; font-weight:600; gap:6px; } .ctl label span { flex:1; }
+  .ctl output { font-weight:400; color:var(--blue); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  input[type=range], select { width:100%; margin:2px 0 0; } select { font:inherit; padding:2px; }
+  .btns { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:4px 0 8px; }
+  button { font:inherit; padding:3px 9px; border:1px solid #bbb; background:#f6f6f6; border-radius:4px; cursor:pointer; } button:hover { background:#ececec; }
+  .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; } @media (max-width:860px){ .grid{grid-template-columns:1fr;} }
+  .panel { border:1px solid var(--line); border-radius:4px; padding:4px 4px 2px; } .panel h2 { font-size:12px; margin:2px 4px 0; color:#333; }
+  canvas { width:100%; height:230px; display:block; }
+  .read { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:4px 18px; margin-top:8px; padding:6px 8px; background:#f7f9fb; border:1px solid var(--line); border-radius:4px; }
+  .read div span { font-weight:600; font-variant-numeric:tabular-nums; } .verdict { grid-column:1/-1; font-weight:600; } .ok{color:var(--green);} .bad{color:var(--orange);}
+  .note { color:var(--grey); margin:6px 0 0; font-size:12px; } label.chk { font-weight:400; display:inline-flex; gap:4px; align-items:center; }
+</style>
+</head>
+<body>
+<h1>From compound Poisson to gamma</h1>
+<p class="sub">Discard every deposition event smaller than ε and return their mean to the process as a steady drift. Lower ε and the mean never moves, the events become countless, and the histogram becomes a gamma density.</p>
+<div class="controls">
+  <div class="ctl"><label for="eps"><span>Event-size cut-off ε (10⁻⁴ m²K/W)</span> <output id="epsO"></output></label><input id="eps" type="range" min="-2.7" max="-0.45" step="0.01" value="-0.52"></div>
+</div>
+<div class="btns"><button id="pc">ε = 0.3 (about one event a year)</button><button id="pg">ε = 0.003 (about 600 events a year)</button><button id="redraw">New random events</button></div>
+<div class="grid">
+  <div class="panel"><h2>(a) One year of one random measure</h2><canvas id="cA"></canvas></div>
+  <div class="panel"><h2>(b) Histogram of 3-day increments</h2><canvas id="cB"></canvas></div>
+  <div class="panel"><h2>(c) Event rate against cut-off</h2><canvas id="cC"></canvas></div>
+</div>
+<div class="read" id="read"></div>
+<p class="note">Gamma spectrum ν(dx) = α x⁻¹ e^(−βx) dx with α = 0.6148 per day and β = 12 per 10⁻⁴ m²K/W (L5.2 §4). Illustrative; no plant record is used.</p>
+<script>
+
+function $(id){ return document.getElementById(id); }
+function fmt(v,d){ return v.toFixed(d); }
+function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; var t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function randn(rng){ var u=0,v; while(u===0)u=rng(); v=rng(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+function setup(cv){ var dpr=window.devicePixelRatio||1, w=cv.clientWidth, h=cv.clientHeight; cv.width=w*dpr; cv.height=h*dpr;
+  var g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h); return {g:g,w:w,h:h}; }
+function ticks(lo,hi,n,f){ var st=(hi-lo)/n, o=[]; for(var i=0;i<=n;i++){ var v=lo+st*i; o.push({v:v,label:f(v)}); } return o; }
+function axes(c,m,xr,yr,xl,yl,xt,yt){
+  var g=c.g; g.strokeStyle='#999'; g.fillStyle='#444'; g.lineWidth=1; g.font='10px sans-serif';
+  g.beginPath(); g.moveTo(m.l,m.t); g.lineTo(m.l,c.h-m.b); g.lineTo(c.w-m.r,c.h-m.b); g.stroke();
+  var X=function(v){return m.l+(v-xr[0])/(xr[1]-xr[0])*(c.w-m.l-m.r);}, Y=function(v){return c.h-m.b-(v-yr[0])/(yr[1]-yr[0])*(c.h-m.t-m.b);};
+  g.textAlign='center'; xt.forEach(function(t){ g.fillText(t.label,X(t.v),c.h-m.b+12); g.beginPath(); g.moveTo(X(t.v),c.h-m.b); g.lineTo(X(t.v),c.h-m.b+3); g.stroke(); });
+  g.textAlign='right'; yt.forEach(function(t){ g.fillText(t.label,m.l-4,Y(t.v)+3); g.beginPath(); g.moveTo(m.l-3,Y(t.v)); g.lineTo(m.l,Y(t.v)); g.stroke(); });
+  g.textAlign='center'; g.fillText(xl,(m.l+c.w-m.r)/2,c.h-2);
+  g.save(); g.translate(10,(m.t+c.h-m.b)/2); g.rotate(-Math.PI/2); g.fillText(yl,0,0); g.restore();
+  return {X:X,Y:Y};
+}
+function curve(g,pts,color,w,dash){ g.strokeStyle=color; g.lineWidth=w; g.setLineDash(dash||[]); g.beginPath(); pts.forEach(function(p,i){ if(i===0)g.moveTo(p[0],p[1]); else g.lineTo(p[0],p[1]); }); g.stroke(); g.setLineDash([]); }
+function dot(g,x,y,r,color){ g.fillStyle=color; g.beginPath(); g.arc(x,y,r,0,6.2832); g.fill(); }
+function applyQuery(map){ try{ var q=new URLSearchParams(window.location.search); Object.keys(map).forEach(function(k){ if(q.has(k)) $(map[k]).value=q.get(k); }); }catch(e){} }
+
+/* ---------- maths (no DOM) ---------- */
+
+var ALPHA=0.6148, BETA=12.0;   // per day, per 1e-4 m2K/W (L5)
+function E1(x){ if(x<=0) return Infinity; if(x<1){ var s=-0.5772156649-Math.log(x), term=1, k; for(k=1;k<60;k++){ term*=-x/k; s-=term/k; } return s; }
+  var b=x+1, c=1e300, d=1/b, h=d, i; for(i=1;i<200;i++){ var an=-i*i; b+=2; d=1/(an*d+b); c=b+an/c; var del=c*d; h*=del; if(Math.abs(del-1)<1e-12) break; } return h*Math.exp(-x); }
+function rateAbove(eps){ return ALPHA*365*E1(BETA*eps); }          // events per year
+function driftShare(eps){ return 1-Math.exp(-BETA*eps); }          // fraction of the mean carried below eps
+function sampleSize(rng,eps){ for(;;){ var r=eps*Math.pow(3/eps,rng()); if(rng()<Math.exp(-BETA*(r-eps))) return r; } }
+function poisson(rng,lam){ var L=Math.exp(-lam), k=0, p=1; if(lam>30){ return Math.max(0,Math.round(lam+Math.sqrt(lam)*randn(rng))); } do{ k++; p*=rng(); }while(p>L); return k-1; }
+if (typeof module!=='undefined') module.exports={E1:E1,rateAbove:rateAbove,driftShare:driftShare};
+
+/* ---------- drawing ---------- */
+
+var EPSMIN=0.002, store=null;
+function build(seed){
+  var rng=mulberry32(seed); store={paths:[],wins:[]};
+  var rate=ALPHA*E1(BETA*EPSMIN), i, k;                       // per day
+  var n=poisson(rng,rate*365), ev=[]; for(i=0;i<n;i++) ev.push([rng()*365,sampleSize(rng,EPSMIN)]); ev.sort(function(a,b){return a[0]-b[0];}); store.year=ev;
+  var K=2500; for(k=0;k<K;k++){ var cnt=poisson(rng,rate*3), s=[]; for(i=0;i<cnt;i++) s.push(sampleSize(rng,EPSMIN)); store.wins.push(s); }
+}
+function pathAt(eps){ var out=[[0,0]], cum=0, drift=ALPHA/BETA*(1-Math.exp(-BETA*eps)), last=0, i, ev=store.year;
+  for(i=0;i<ev.length;i++){ if(ev[i][1]>eps){ out.push([ev[i][0],cum+drift*ev[i][0]]); cum+=ev[i][1]; out.push([ev[i][0],cum+drift*ev[i][0]]); } }
+  out.push([365,cum+drift*365]); return out; }
+function windowSums(eps){ var drift=ALPHA/BETA*(1-Math.exp(-BETA*eps))*3, out=[], i, j; for(i=0;i<store.wins.length;i++){ var s=drift, w=store.wins[i]; for(j=0;j<w.length;j++) if(w[j]>eps) s+=w[j]; out.push(s); } return out; }
+function render(){
+  var le=parseFloat($('eps').value), eps=Math.pow(10,le); $('epsO').textContent=fmt(eps,4);
+  if(!store) build(7);
+  var c=setup($('cA')), m={l:40,r:10,t:8,b:30}, pf=pathAt(eps), pg=pathAt(EPSMIN), ymax=24;
+  var ax=axes(c,m,[0,1],[0,ymax],'time (years)','R_f (10⁻⁴ m²K/W)',ticks(0,1,4,function(v){return fmt(v,2);}),ticks(0,ymax,4,function(v){return fmt(v,0);}));
+  curve(c.g,pg.map(function(p){return [ax.X(p[0]/365),ax.Y(p[1])];}),'#bbbbbb',1.2); curve(c.g,pf.map(function(p){return [ax.X(p[0]/365),ax.Y(p[1])];}),'#D55E00',2);
+  curve(c.g,[[ax.X(0),ax.Y(0)],[ax.X(1),ax.Y(ALPHA/BETA*365)]],'#0072B2',1,[4,3]);
+  c.g.fillStyle='#666'; c.g.font='10px sans-serif'; c.g.textAlign='left'; c.g.fillText('orange: events above ε plus drift; grey: all events',m.l+4,m.t+10);
+  // (b) histogram of 3-day increments
+  c=setup($('cB')); m={l:40,r:10,t:8,b:30};
+  var sums=windowSums(eps), nb=60, hmax=0.8, bins=new Array(nb).fill(0), i; sums.forEach(function(s){ var b=Math.floor(s/hmax*nb); if(b>=0&&b<nb) bins[b]++; });
+  var dens=bins.map(function(v){return v/sums.length/(hmax/nb);}), ym=14;
+  ax=axes(c,m,[0,hmax],[0,ym],'3-day increment (10⁻⁴ m²K/W)','density',ticks(0,hmax,4,function(v){return fmt(v,1);}),ticks(0,ym,4,function(v){return fmt(v,0);}));
+  c.g.fillStyle='rgba(213,94,0,0.35)'; dens.forEach(function(d,k){ var x0=ax.X(k*hmax/nb), x1=ax.X((k+1)*hmax/nb); c.g.fillRect(x0,ax.Y(Math.min(d,ym)),x1-x0,ax.Y(0)-ax.Y(Math.min(d,ym))); });
+  var gam=[], a3=ALPHA*3; for(i=1;i<=200;i++){ var x=hmax*i/200; gam.push([ax.X(x),ax.Y(Math.min(ym,Math.exp(a3*Math.log(BETA)+(a3-1)*Math.log(x)-BETA*x-lgamma(a3))))]); } curve(c.g,gam,'#000',2,[5,3]);
+  c.g.fillStyle='#000'; c.g.textAlign='left'; c.g.fillText('dashed: gamma density (shape 1.84)',m.l+60,m.t+12);
+  // (c) event rate against cut-off
+  c=setup($('cC')); m={l:44,r:10,t:8,b:30};
+  ax=axes(c,m,[-3,-0.5],[0,3],'log10(cut-off)','log10(events per year)',ticks(-3,-0.5,5,function(v){return fmt(v,1);}),ticks(0,3,3,function(v){return fmt(v,0);}));
+  var pts=[]; for(i=0;i<=100;i++){ var l=-3+2.5*i/100; pts.push([ax.X(l),ax.Y(Math.log10(rateAbove(Math.pow(10,l))))]); } curve(c.g,pts,'#0072B2',2.4);
+  dot(c.g,ax.X(le),ax.Y(Math.log10(rateAbove(eps))),5,'#D55E00');
+  var mean=sums.reduce(function(a,b){return a+b;},0)/sums.length, mean0=ALPHA/BETA*3;
+  var html='<div>Events per year above the cut-off: <span>'+fmt(rateAbove(eps),1)+'</span></div>';
+  html+='<div>Share of the mean deposition rate carried as drift: <span>'+fmt(100*driftShare(eps),1)+' %</span></div>';
+  html+='<div>Mean deposition rate: <span>18.7</span> ×10⁻⁴ m²K/W per year (unchanged at every cut-off)</div>';
+  html+='<div>Mean 3-day increment: <span>'+fmt(mean,4)+'</span> (target '+fmt(mean0,4)+')</div>';
+  html+='<div class="verdict '+(rateAbove(eps)<5?'bad':'ok')+'">'+(rateAbove(eps)<5?'A handful of events a year: a staircase with a spike at the pure-drift increment.':'Hundreds of events a year, individually invisible: the histogram has walked onto the gamma density.')+'</div>';
+  $('read').innerHTML=html;
+}
+function lgamma(x){ var c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5], y=x, t=x+5.5, s=1.000000000190015, j; t-=(x+0.5)*Math.log(t); for(j=0;j<6;j++) s+=c[j]/++y; return -t+Math.log(2.5066282746310005*s/x); }
+
+
+$('eps').addEventListener('input',render); $('redraw').addEventListener('click',function(){ build((Math.random()*1e9)|0); render(); });
+$('pc').addEventListener('click',function(){ $('eps').value=Math.log10(0.3); render(); }); $('pg').addEventListener('click',function(){ $('eps').value=Math.log10(0.003); render(); });
+window.addEventListener('resize',render); applyQuery({eps:'eps'}); render();
+
+</script>
+</body>
+</html>

@@ -32,6 +32,8 @@ randomness of deposition is taken seriously.
 | 3.2 | [Threshold Fouling Models and Operating-Condition Dependence]({{ '/notes/fouling/l3-2/' | relative_url }}) | draft available |
 | 4.1 | [Thermo-Hydraulic Fouling Analysis and Condition Monitoring]({{ '/notes/fouling/l4/' | relative_url }}) | draft available |
 | 4.2 | [Parameter Estimation, Identifiability and Model Uncertainty]({{ '/notes/fouling/l4-2/' | relative_url }}) | draft available |
-| 5 | [Probabilistic Preliminaries and the Lévy Formalism]({{ '/notes/fouling/l5/' | relative_url }}) | draft available |
-| 6 | [Stochastic Fouling, and What to Do About It]({{ '/notes/fouling/l6/' | relative_url }}) | draft available |
+| 5.1 | [From Random Deposition Events to Lévy Processes]({{ '/notes/fouling/l5/' | relative_url }}) | draft available |
+| 5.2 | [Subordinators and Stochastic Degradation Models]({{ '/notes/fouling/l5-2/' | relative_url }}) | draft available |
+| 6.1 | [Stochastic Fouling and Mechanism Identifiability]({{ '/notes/fouling/l6/' | relative_url }}) | draft available |
+| 6.2 | [Condition-Based Maintenance and Fouling Mitigation]({{ '/notes/fouling/l6-2/' | relative_url }}) | draft available |
 

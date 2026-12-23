@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biot–NTU explorer</title>
+<style>
+  :root { --blue:#0072B2; --orange:#D55E00; --green:#009E73; --pink:#CC79A7; --grey:#777; --line:#d9d9d9; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:10px 12px 14px; font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; font-size:13px; color:#222; background:#fff; line-height:1.35; }
+  h1 { font-size:15px; margin:0 0 2px; } .sub { color:var(--grey); margin:0 0 8px; }
+  .controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:6px 18px; margin-bottom:8px; }
+  .ctl label { display:flex; justify-content:space-between; font-weight:600; gap:6px; } .ctl label span { flex:1; }
+  .ctl output { font-weight:400; color:var(--blue); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  input[type=range], select { width:100%; margin:2px 0 0; } select { font:inherit; padding:2px; }
+  .btns { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:4px 0 8px; }
+  button { font:inherit; padding:3px 9px; border:1px solid #bbb; background:#f6f6f6; border-radius:4px; cursor:pointer; } button:hover { background:#ececec; }
+  .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; } @media (max-width:860px){ .grid{grid-template-columns:1fr;} }
+  .panel { border:1px solid var(--line); border-radius:4px; padding:4px 4px 2px; } .panel h2 { font-size:12px; margin:2px 4px 0; color:#333; }
+  canvas { width:100%; height:230px; display:block; }
+  .read { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:4px 18px; margin-top:8px; padding:6px 8px; background:#f7f9fb; border:1px solid var(--line); border-radius:4px; }
+  .read div span { font-weight:600; font-variant-numeric:tabular-nums; } .verdict { grid-column:1/-1; font-weight:600; } .ok{color:var(--green);} .bad{color:var(--orange);}
+  .note { color:var(--grey); margin:6px 0 0; font-size:12px; } label.chk { font-weight:400; display:inline-flex; gap:4px; align-items:center; }
+</style>
+</head>
+<body>
+<h1>The Biot–NTU explorer</h1>
+<p class="sub">One fouling Biot number divides the NTU by 1 + Bi<sub>f</sub>. What it costs depends on where the exchanger sits on its effectiveness curve.</p>
+<div class="controls">
+  <div class="ctl"><label for="arr"><span>Arrangement</span></label><select id="arr"><option value="counter">counterflow</option><option value="parallel">parallel flow</option><option value="shell">1 shell, 2 tube passes</option><option value="cross">crossflow, both unmixed (approx.)</option></select></div>
+  <div class="ctl"><label for="ntu"><span>NTU (clean)</span> <output id="ntuO"></output></label><input id="ntu" type="range" min="0.2" max="10" step="0.05" value="3"></div>
+  <div class="ctl"><label for="cr"><span>Capacity ratio C<sub>r</sub></span> <output id="crO"></output></label><input id="cr" type="range" min="0" max="1" step="0.01" value="0"></div>
+  <div class="ctl"><label for="bi"><span>Fouling Biot number Bi<sub>f</sub> = U<sub>clean</sub> R<sub>f</sub></span> <output id="biO"></output></label><input id="bi" type="range" min="0" max="6" step="0.01" value="0.25"></div>
+  <div class="ctl"><label for="U"><span>U<sub>clean</sub> (for the TEMA panel)</span> <output id="UO"></output></label><input id="U" type="range" min="500" max="8000" step="50" value="1000"></div>
+  <div class="ctl"><label for="Rf"><span>R<sub>f</sub> allowance (10⁻⁴ m²K/W)</span> <output id="RfO"></output></label><input id="Rf" type="range" min="0.5" max="10" step="0.1" value="3.6"></div>
+</div>
+<div class="btns"><button id="pA">Example 2.1: NTU 1</button><button id="pB">Example 2.1: NTU 6</button><button id="pT">Exchanger T (NTU 3, C<sub>r</sub> 0.5)</button></div>
+<div class="grid">
+  <div class="panel"><h2>(a) Effectiveness against NTU</h2><canvas id="cA"></canvas></div>
+  <div class="panel"><h2>(b) Duty lost against clean NTU</h2><canvas id="cB"></canvas></div>
+  <div class="panel"><h2>(c) A TEMA allowance as a design Biot number</h2><canvas id="cC"></canvas></div>
+</div>
+<div class="read" id="read"></div>
+<p class="note">Illustrative; no plant record is used. Effectiveness relations are those of L1.1 §1.3 (crossflow uses the usual approximation). Duty at fixed flows and inlet temperatures is proportional to the effectiveness.</p>
+<script>
+
+function $(id){ return document.getElementById(id); }
+function fmt(v,d){ return v.toFixed(d); }
+function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; var t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function randn(rng){ var u=0,v; while(u===0)u=rng(); v=rng(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+function setup(cv){ var dpr=window.devicePixelRatio||1, w=cv.clientWidth, h=cv.clientHeight; cv.width=w*dpr; cv.height=h*dpr;
+  var g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,w,h); return {g:g,w:w,h:h}; }
+function ticks(lo,hi,n,f){ var st=(hi-lo)/n, o=[]; for(var i=0;i<=n;i++){ var v=lo+st*i; o.push({v:v,label:f(v)}); } return o; }
+function axes(c,m,xr,yr,xl,yl,xt,yt){
+  var g=c.g; g.strokeStyle='#999'; g.fillStyle='#444'; g.lineWidth=1; g.font='10px sans-serif';
+  g.beginPath(); g.moveTo(m.l,m.t); g.lineTo(m.l,c.h-m.b); g.lineTo(c.w-m.r,c.h-m.b); g.stroke();
+  var X=function(v){return m.l+(v-xr[0])/(xr[1]-xr[0])*(c.w-m.l-m.r);}, Y=function(v){return c.h-m.b-(v-yr[0])/(yr[1]-yr[0])*(c.h-m.t-m.b);};
+  g.textAlign='center'; xt.forEach(function(t){ g.fillText(t.label,X(t.v),c.h-m.b+12); g.beginPath(); g.moveTo(X(t.v),c.h-m.b); g.lineTo(X(t.v),c.h-m.b+3); g.stroke(); });
+  g.textAlign='right'; yt.forEach(function(t){ g.fillText(t.label,m.l-4,Y(t.v)+3); g.beginPath(); g.moveTo(m.l-3,Y(t.v)); g.lineTo(m.l,Y(t.v)); g.stroke(); });
+  g.textAlign='center'; g.fillText(xl,(m.l+c.w-m.r)/2,c.h-2);
+  g.save(); g.translate(10,(m.t+c.h-m.b)/2); g.rotate(-Math.PI/2); g.fillText(yl,0,0); g.restore();
+  return {X:X,Y:Y};
+}
+function curve(g,pts,color,w,dash){ g.strokeStyle=color; g.lineWidth=w; g.setLineDash(dash||[]); g.beginPath(); pts.forEach(function(p,i){ if(i===0)g.moveTo(p[0],p[1]); else g.lineTo(p[0],p[1]); }); g.stroke(); g.setLineDash([]); }
+function dot(g,x,y,r,color){ g.fillStyle=color; g.beginPath(); g.arc(x,y,r,0,6.2832); g.fill(); }
+function applyQuery(map){ try{ var q=new URLSearchParams(window.location.search); Object.keys(map).forEach(function(k){ if(q.has(k)) $(map[k]).value=q.get(k); }); }catch(e){} }
+
+/* ---------- maths (no DOM) ---------- */
+
+function coth(x){ return 1/Math.tanh(x); }
+function eff(arr, N, C){
+  if(N<=0) return 0;
+  if(arr==='counter'){ if(Math.abs(1-C)<1e-9) return N/(1+N); var e=Math.exp(-N*(1-C)); return (1-e)/(1-C*e); }
+  if(arr==='parallel'){ return (1-Math.exp(-N*(1+C)))/(1+C); }
+  if(arr==='shell'){ var s=Math.sqrt(1+C*C); return 2/(1+C+s*coth(N*s/2)); }
+  if(arr==='cross'){ if(C<1e-9) return 1-Math.exp(-N); return 1-Math.exp(Math.pow(N,0.22)/C*(Math.exp(-C*Math.pow(N,0.78))-1)); }
+  return NaN;
+}
+function perf(arr, N, C, Bi){ var e0=eff(arr,N,C), e1=eff(arr,N/(1+Bi),C); return {e0:e0,e1:e1,loss:(e0-e1)/e0}; }
+if (typeof module!=='undefined') module.exports={eff:eff,perf:perf};
+
+/* ---------- drawing ---------- */
+
+var COLORS=['#999','#0072B2','#009E73','#E69F00','#D55E00','#CC79A7'];
+function render(){
+  var arr=$('arr').value, N=parseFloat($('ntu').value), C=parseFloat($('cr').value), Bi=parseFloat($('bi').value);
+  $('ntuO').textContent=fmt(N,2); $('crO').textContent=fmt(C,2); $('biO').textContent=fmt(Bi,2);
+  var U=parseFloat($('U').value), R=parseFloat($('Rf').value)*1e-4; $('UO').textContent=fmt(U,0)+' W/m²K'; $('RfO').textContent=fmt(R*1e4,1)+'×10⁻⁴ m²K/W';
+  var p=perf(arr,N,C,Bi), i;
+  // (a) effectiveness against NTU
+  var c=setup($('cA')), m={l:40,r:10,t:8,b:30}, Nmax=10;
+  var ax=axes(c,m,[0,Nmax],[0,1],'NTU','effectiveness ε',ticks(0,Nmax,5,function(v){return fmt(v,0);}),ticks(0,1,5,function(v){return fmt(v,1);}));
+  var g=[]; for(i=0;i<=120;i++) g.push(Nmax*i/120);
+  curve(c.g,g.map(function(n){return [ax.X(n),ax.Y(eff(arr,n,C))];}),'#0072B2',2.4);
+  var ceil=(arr==='parallel')?1/(1+C):1; curve(c.g,[[ax.X(0),ax.Y(ceil)],[ax.X(Nmax),ax.Y(ceil)]],'#bbb',1,[3,3]);
+  dot(c.g,ax.X(N),ax.Y(p.e0),5,'#0072B2'); dot(c.g,ax.X(N/(1+Bi)),ax.Y(p.e1),5,'#D55E00');
+  c.g.setLineDash([3,3]); c.g.strokeStyle='#D55E00'; c.g.beginPath(); c.g.moveTo(ax.X(N),ax.Y(p.e0)); c.g.lineTo(ax.X(N/(1+Bi)),ax.Y(p.e1)); c.g.stroke(); c.g.setLineDash([]);
+  c.g.font='10px sans-serif'; c.g.textAlign='left'; c.g.fillStyle='#0072B2'; c.g.fillText('clean',ax.X(N)+6,ax.Y(p.e0)-6); c.g.fillStyle='#D55E00'; c.g.fillText('fouled',ax.X(N/(1+Bi))+6,ax.Y(p.e1)+12);
+  // (b) duty loss vs NTU_clean for a family of Bi
+  c=setup($('cB')); m={l:40,r:10,t:8,b:30};
+  ax=axes(c,m,[0,Nmax],[0,50],'NTU (clean)','duty lost (%)',ticks(0,Nmax,5,function(v){return fmt(v,0);}),ticks(0,50,5,function(v){return fmt(v,0);}));
+  [0.1,0.25,0.5,1,2,4].forEach(function(b,k){ var pts=[]; for(var j=1;j<=120;j++){ var n=Nmax*j/120; pts.push([ax.X(n),ax.Y(100*Math.min(0.5,perf(arr,n,C,b).loss))]); } curve(c.g,pts,COLORS[k],1.6); c.g.fillStyle=COLORS[k]; c.g.font='10px sans-serif'; c.g.textAlign='left'; c.g.fillText('Bi='+b,ax.X(Nmax)-34,ax.Y(Math.min(50,100*perf(arr,Nmax,C,b).loss))-3); });
+  dot(c.g,ax.X(N),ax.Y(Math.min(50,100*p.loss)),5,'#D55E00');
+  // (c) TEMA over-surface against U_clean
+  c=setup($('cC')); m={l:44,r:10,t:8,b:30};
+  ax=axes(c,m,[500,8000],[0,300],'clean coefficient U (W/m²K)','over-surface = Bi_f (%)',ticks(500,8000,5,function(v){return fmt(v,0);}),ticks(0,300,5,function(v){return fmt(v,0);}));
+  [[1.8e-4,'#0072B2'],[3.6e-4,'#009E73'],[7.2e-4,'#D55E00']].forEach(function(r){ var pts=[]; for(var u=500;u<=8000;u+=100) pts.push([ax.X(u),ax.Y(100*u*r[0])]); curve(c.g,pts,r[1],1.5,[4,3]); c.g.fillStyle=r[1]; c.g.font='10px sans-serif'; c.g.textAlign='left'; c.g.fillText((r[0]*1e4).toFixed(1)+'e-4',ax.X(7000)-4,ax.Y(100*7000*r[0])-4); });
+  var pts=[]; for(var u2=500;u2<=8000;u2+=100) pts.push([ax.X(u2),ax.Y(100*u2*R)]); curve(c.g,pts,'#000',2.4);
+  dot(c.g,ax.X(Math.min(8000,Math.max(500,U))),ax.Y(Math.min(300,100*U*R)),5,'#D55E00');
+  var BiT=U*R;
+  var html='';
+  html+='<div>Clean effectiveness ε: <span>'+fmt(p.e0,4)+'</span> at NTU = '+fmt(N,2)+'</div>';
+  html+='<div>Fouled effectiveness ε: <span>'+fmt(p.e1,4)+'</span> at NTU<sub>eff</sub> = NTU/(1+Bi<sub>f</sub>) = <span>'+fmt(N/(1+Bi),3)+'</span></div>';
+  html+='<div>Conductance ratio U<sub>eff</sub>/U<sub>clean</sub> = 1/(1+Bi<sub>f</sub>): <span>'+fmt(100/(1+Bi),1)+' %</span></div>';
+  html+='<div>Duty lost: <span>'+fmt(100*p.loss,2)+' %</span></div>';
+  var p1=perf(arr,1,C,Bi), p6=perf(arr,6,C,Bi);
+  html+='<div>The same Bi<sub>f</sub> at NTU = 1 costs <span>'+fmt(100*p1.loss,1)+' %</span>; at NTU = 6 it costs <span>'+fmt(100*p6.loss,2)+' %</span> (ratio <span>'+(p6.loss>0?fmt(p1.loss/p6.loss,1):'—')+'</span>)</div>';
+  html+='<div>TEMA reading: U<sub>clean</sub> R<sub>f</sub> = <span>'+fmt(BiT,2)+'</span>, i.e. a design over-surface of <span>'+fmt(100*BiT,0)+' %</span> <button id="useT" style="margin-left:6px">use as Bi<sub>f</sub></button></div>';
+  html+='<div class="verdict '+(p.loss<0.05?'bad':'ok')+'">'+(p.loss<0.05?'Small duty loss, yet Bi_f = '+fmt(Bi,2)+': a small penalty does not mean a clean exchanger.':'Large duty loss: the exchanger sits on the steep part of its effectiveness curve.')+'</div>';
+  $('read').innerHTML=html; $('useT').addEventListener('click',function(){ $('bi').value=Math.min(6,BiT).toFixed(2); render(); });
+}
+
+
+['arr','ntu','cr','bi','U','Rf'].forEach(function(id){ $(id).addEventListener('input',render); });
+$('pA').addEventListener('click',function(){ $('ntu').value=1; $('cr').value=0; $('bi').value=0.25; render(); });
+$('pB').addEventListener('click',function(){ $('ntu').value=6; $('cr').value=0; $('bi').value=0.25; render(); });
+$('pT').addEventListener('click',function(){ $('ntu').value=3; $('cr').value=0.5; $('bi').value=0.25; $('arr').value='counter'; render(); });
+window.addEventListener('resize',render); applyQuery({arr:'arr',ntu:'ntu',cr:'cr',bi:'bi',U:'U',Rf:'Rf'}); render();
+
+</script>
+</body>
+</html>
