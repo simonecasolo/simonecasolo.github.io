@@ -27,14 +27,20 @@ randomness of deposition is taken seriously.
 | 1 | [The Fouling Resistance: what it is, and what it is not]({{ '/notes/fouling/l1/' | relative_url }}) | available |
 | 2 | [Mechanisms and Stages]({{ '/notes/fouling/l2/' | relative_url }}) | available |
 | 3 | [Deposition–Removal Models: Kern–Seaton and Ebert–Panchal]({{ '/notes/fouling/l3/' | relative_url }}) | available |
-| 4 | Fitting, and Why It Is Hard | in preparation |
-| 5 | Probabilistic Preliminaries and the Lévy Formalism | in preparation |
-| 6 | Stochastic Fouling, and What to Do About It | in preparation |
+| 4 | [Fitting, and Why It Is Hard]({{ '/notes/fouling/l4/' | relative_url }}) | available |
+| 5 | [Probabilistic Preliminaries and the Lévy Formalism]({{ '/notes/fouling/l5/' | relative_url }}) | available |
+| 6 | [Stochastic Fouling, and What to Do About It]({{ '/notes/fouling/l6/' | relative_url }}) | available |
+
+<br>
 
 Session 1 defines $R_f$ and shows that it enters exchanger performance only
-through the dimensionless group $\mathrm{Bi}_f = U_{\rm clean}R_f$. The same
-$\mathrm{Bi}_f$ costs 12.9% of duty in an exchanger designed with
-$\mathrm{NTU} = 1$ and 0.6% in one designed with $\mathrm{NTU} = 6$, so
+through the dimensionless group $\mathrm{Bi}_f = U_{\rm clean}R_f$. 
+The same
+$\mathrm{Bi}_f$ 
+costs 12.9% of duty in an exchanger designed with
+$\mathrm{NTU} = 1$
+and 0.6% in one designed with 
+$\mathrm{NTU} = 6$, so
 fouling is least visible precisely where the surface margin is most generous.
 A TEMA fouling factor turns out to be a design-stage fouling Biot number, from
 which a familiar industry rule about plate exchangers follows in a single line.
