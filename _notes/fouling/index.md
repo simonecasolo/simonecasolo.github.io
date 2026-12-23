@@ -24,7 +24,8 @@ randomness of deposition is taken seriously.
 
 | # | Session | Status |
 |---|---|---|
-| 1 | [The Fouling Resistance: what it is, and what it is not]({{ '/notes/fouling/l1/' | relative_url }}) | available |
+| 1.1 | [Fouling Resistance and Heat-Exchanger Performance]({{ '/notes/fouling/l1/' | relative_url }}) | available |
+| 1.2 | [What the Fouling Resistance Can and Cannot Tell Us]({{ '/notes/fouling/l1-2/' | relative_url }}) | available |
 | 2 | [Mechanisms and Stages]({{ '/notes/fouling/l2/' | relative_url }}) | available |
 | 3 | [Deposition–Removal Models: Kern–Seaton and Ebert–Panchal]({{ '/notes/fouling/l3/' | relative_url }}) | available |
 | 4 | [Fitting, and Why It Is Hard]({{ '/notes/fouling/l4/' | relative_url }}) | available |
@@ -33,18 +34,17 @@ randomness of deposition is taken seriously.
 
 <br>
 
-Session 1 defines $$R_f$$ and shows that it enters exchanger performance only
-through the dimensionless group
-$$\mathrm{Bi}_f = U_{\rm clean}R_f$$.
-The same
-$$\mathrm{Bi}_f$$
-costs 12.9% of duty in an exchanger designed with
-$$\mathrm{NTU} = 1$$
-and 0.6% in one designed with
-$$\mathrm{NTU} = 6$$, so
-fouling is least visible precisely where the surface margin is most generous.
-A TEMA fouling factor turns out to be a design-stage fouling Biot number, from
-which a familiar industry rule about plate exchangers follows in a single line.
+Session 1 is in two parts. L1.1 is the forward problem: it defines $$R_f$$ and
+shows that it enters exchanger performance only through the dimensionless group
+$$\mathrm{Bi}_f = U_{\rm clean}R_f$$. The same $$\mathrm{Bi}_f$$ costs 12.9% of duty
+in an exchanger designed with $$\mathrm{NTU} = 1$$ and 0.6% in one designed with
+$$\mathrm{NTU} = 6$$, so fouling is least visible precisely where the surface
+margin is most generous. A TEMA fouling factor turns out to be a design-stage
+fouling Biot number, from which a familiar industry rule about plate exchangers
+follows in a single line. L1.2 is the inverse problem: what the fouling
+resistance, reconstructed from plant measurements, can and cannot say about the
+deposit, once the reference state, ageing and the hydraulic record are taken
+into account.
 
 Session 2 takes up the mechanisms that put material on the surface. Session 3
 derives the two model families that have dominated the subject — Kern and
