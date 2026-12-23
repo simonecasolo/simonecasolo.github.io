@@ -414,6 +414,21 @@ ninja.data = [{
           description: "The deposition–removal template, the asymptote it produces when removal is proportional to the deposit, the threshold it produces when removal is not, and what a fouling record is reconstructed from.",
           section: "Notes",handler: () => {
               window.location.href = "/notes/fouling/l3/";
+            },},{id: "notes-l4-fitting-and-why-it-is-hard",
+          title: 'L4. Fitting, and Why It Is Hard',
+          description: "The Ebert–Panchal threshold model, distributed models, and why a fitted activation energy mostly restates the temperature range of the data.",
+          section: "Notes",handler: () => {
+              window.location.href = "/notes/fouling/l4/";
+            },},{id: "notes-l5-probabilistic-preliminaries-and-the-lévy-formalism",
+          title: 'L5. Probabilistic Preliminaries and the Lévy Formalism',
+          description: "Lévy processes, the Lévy–Khintchine triplet, the Lévy–Itô decomposition, and why a monotone deposit forces a subordinator.",
+          section: "Notes",handler: () => {
+              window.location.href = "/notes/fouling/l5/";
+            },},{id: "notes-l6-stochastic-fouling-and-what-to-do-about-it",
+          title: 'L6. Stochastic Fouling, and What to Do About It',
+          description: "The first-moment identity, variance as the discriminator, the measurement-noise loop, first passage and remaining useful life, ISO 14224, cleaning economics and mitigation.",
+          section: "Notes",handler: () => {
+              window.location.href = "/notes/fouling/l6/";
             },},{id: "projects-heat-exchangers-fouling-theory",
           title: 'Heat Exchangers Fouling Theory',
           description: "A stochastic fouling theory for heat exchangers - why one asymptotic fouling curve can hide different removal mechanisms.",
