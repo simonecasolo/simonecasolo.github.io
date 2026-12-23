@@ -419,9 +419,14 @@ ninja.data = [{
           description: "Epstein&#39;s matrix, the five mechanisms, transport and attachment control, removal, and the evidence needed to identify a mechanism in operating equipment.",
           section: "Notes",handler: () => {
               window.location.href = "/notes/fouling/l2/";
-            },},{id: "notes-l3-deposition-removal-models-kern-seaton-and-ebert-panchal",
-          title: 'L3. Deposition–Removal Models: Kern–Seaton and Ebert–Panchal',
-          description: "The deposition–removal template, the asymptote it produces when removal is proportional to the deposit, the threshold it produces when removal is not, and what a fouling record is reconstructed from.",
+            },},{id: "notes-l3-2-threshold-fouling-models-and-operating-condition-dependence",
+          title: 'L3.2 Threshold Fouling Models and Operating-Condition Dependence',
+          description: "The Ebert–Panchal threshold model, the threshold condition and temperature, the film-temperature/velocity operating map, and engineering trade-offs and limits of transferability.",
+          section: "Notes",handler: () => {
+              window.location.href = "/notes/fouling/l3-2/";
+            },},{id: "notes-l3-1-deposition-removal-balances-and-classical-fouling-laws",
+          title: 'L3.1 Deposition–Removal Balances and Classical Fouling Laws',
+          description: "From the mass balance to the resistance-rate equation, the four canonical curves, the Kern–Seaton model and its asymptote, and what an asymptotic curve can and cannot identify.",
           section: "Notes",handler: () => {
               window.location.href = "/notes/fouling/l3/";
             },},{id: "notes-l4-fitting-and-why-it-is-hard",
