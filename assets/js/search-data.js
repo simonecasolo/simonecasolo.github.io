@@ -409,9 +409,14 @@ ninja.data = [{
           description: "LMTD and effectiveness–NTU, the resistance stack, the fouling Biot number, TEMA allowances as design Biot numbers, and the two Biot numbers.",
           section: "Notes",handler: () => {
               window.location.href = "/notes/fouling/l1/";
-            },},{id: "notes-l2-mechanisms-and-stages",
-          title: 'L2. Mechanisms and Stages',
-          description: "Epstein&#39;s 5×5 matrix, the five mechanisms, induction as a random variable, transport against attachment control, removal, and why ageing decouples the fouling resistance from deposit thickness.",
+            },},{id: "notes-l2-2-induction-ageing-and-mechanistic-ambiguity",
+          title: 'L2.2 Induction, Ageing and Mechanistic Ambiguity',
+          description: "Induction as a stochastic process, continuous and intermittent removal, deposit ageing and evolving conductivity, and why different models fit the same resistance trajectory.",
+          section: "Notes",handler: () => {
+              window.location.href = "/notes/fouling/l2-2/";
+            },},{id: "notes-l2-1-fouling-mechanisms-and-the-physics-of-deposition",
+          title: 'L2.1 Fouling Mechanisms and the Physics of Deposition',
+          description: "Epstein&#39;s matrix, the five mechanisms, transport and attachment control, removal, and the evidence needed to identify a mechanism in operating equipment.",
           section: "Notes",handler: () => {
               window.location.href = "/notes/fouling/l2/";
             },},{id: "notes-l3-deposition-removal-models-kern-seaton-and-ebert-panchal",
