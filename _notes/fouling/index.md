@@ -28,7 +28,8 @@ randomness of deposition is taken seriously.
 | 1.2 | [What the Fouling Resistance Can and Cannot Tell Us]({{ '/notes/fouling/l1-2/' | relative_url }}) | available |
 | 2.1 | [Fouling Mechanisms and the Physics of Deposition]({{ '/notes/fouling/l2/' | relative_url }}) | available |
 | 2.2 | [Induction, Ageing and Mechanistic Ambiguity]({{ '/notes/fouling/l2-2/' | relative_url }}) | available |
-| 3 | [Deposition–Removal Models: Kern–Seaton and Ebert–Panchal]({{ '/notes/fouling/l3/' | relative_url }}) | available |
+| 3.1 | [Deposition–Removal Balances and Classical Fouling Laws]({{ '/notes/fouling/l3/' | relative_url }}) | available |
+| 3.2 | [Threshold Fouling Models and Operating-Condition Dependence]({{ '/notes/fouling/l3-2/' | relative_url }}) | available |
 | 4 | [Fitting, and Why It Is Hard]({{ '/notes/fouling/l4/' | relative_url }}) | available |
 | 5 | [Probabilistic Preliminaries and the Lévy Formalism]({{ '/notes/fouling/l5/' | relative_url }}) | available |
 | 6 | [Stochastic Fouling, and What to Do About It]({{ '/notes/fouling/l6/' | relative_url }}) | available |
@@ -50,11 +51,11 @@ into account.
 Session 2 is also in two parts. L2.1 takes up the mechanisms that put material on
 the surface and the physics that controls their rates; L2.2 takes up induction,
 ageing and why different mechanisms can produce similar resistance curves.
-Session 3
-derives the two model families that have dominated the subject — Kern and
-Seaton, whose removal term is proportional to the deposit and therefore
-produces an asymptote, and Ebert and Panchal, whose removal term depends on the
-flow alone and therefore produces a threshold. Session 4 then shows how badly
+Session 3 is in two parts. L3.1 derives the classical deposition–removal
+balance of Kern and Seaton, whose removal term is proportional to the deposit
+and therefore produces an asymptote; L3.2 takes the Ebert–Panchal family, whose
+removal or suppression term depends on the flow alone and therefore produces a
+threshold. Session 4 then shows how badly
 determined those models are when fitted to real records. Sessions 5 and 6 build
 the stochastic description — fouling as an additive jump process — and recover
 the classical deposition laws as first-moment identities of it.
